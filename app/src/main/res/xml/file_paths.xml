@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Scoped sharing for recorded WAV clips stored in app-specific Music directory -->
+    <external-files-path
+        name="offstack_audio"
+        path="Music/offstack_audio/" />
+    <!-- Scoped fallback for devices without mounted external files directory -->
+    <files-path
+        name="offstack_audio_internal"
+        path="offstack_audio/" />
+    <!-- Temporary exported CSV / GPX files -->
+    <cache-path
+        name="offstack_exports"
+        path="exports/" />
+</paths>

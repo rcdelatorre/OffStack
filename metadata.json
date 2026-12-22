@@ -1,0 +1,6 @@
+{
+  "name": "OffStack",
+  "description": "Offline field utility toolkit for hardware sensors, local P2P communications, GNSS coordinate mapping, real-time audio diagnostics, and offline utilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

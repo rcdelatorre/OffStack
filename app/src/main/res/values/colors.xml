@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="offstack_obsidian">#FF141218</color>
+    <color name="offstack_primary">#FFD0BCFF</color>
+    <color name="offstack_secondary">#FFA8C7FA</color>
+    <color name="offstack_tertiary">#FF81C995</color>
+</resources>

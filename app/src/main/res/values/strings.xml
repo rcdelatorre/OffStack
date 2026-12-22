@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App identity -->
+    <string name="app_name">OffStack</string>
+    <string name="app_header_title">Field Tools</string>
+    <string name="status_zero_network">Zero Network</string>
+    <string name="status_local_link">Local Link</string>
+    <string name="status_online">Connected</string>
+    <string name="cd_settings_button">Open app preferences</string>
+
+    <!-- Navigation labels -->
+    <string name="nav_sensors">Sensors</string>
+    <string name="nav_comms">Comms</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_audio">Audio</string>
+    <string name="nav_tools">Tools</string>
+
+    <!-- Sensors screen -->
+    <string name="sensor_title_elevation">Elevation</string>
+    <string name="sensor_title_temperature">Surface Temp</string>
+    <string name="sensor_title_battery_temp">Device Temp</string>
+    <string name="sensor_title_emf">EMF Field</string>
+    <string name="sensor_title_illuminance">Illuminance</string>
+    <string name="sensor_title_vehicle_level">Vehicle Level</string>
+    <string name="sensor_unit_meters">Meters</string>
+    <string name="sensor_unit_feet">Feet</string>
+    <string name="sensor_unit_celsius">Celsius</string>
+    <string name="sensor_unit_fahrenheit">Fahrenheit</string>
+    <string name="sensor_unit_microteslas">Microteslas</string>
+    <string name="sensor_unit_lux">Lux</string>
+    <string name="sensor_label_pitch">Pitch</string>
+    <string name="sensor_label_roll">Roll</string>
+    <string name="sensor_unavailable">N/A</string>
+    <string name="sensor_no_hardware">No sensor</string>
+    <string name="sensor_calibrating">Awaiting data</string>
+    <string name="sensor_action_tare">Zero Level</string>
+    <string name="sensor_action_reset_tare">Reset Zero</string>
+    <string name="sensor_action_snapshot">Log Snapshot</string>
+    <string name="sensor_snapshot_saved">Sensor snapshot saved locally</string>
+    <string name="sensor_peak_prefix">Peak %1$s</string>
+    <string name="sensor_pressure_prefix">%1$s hPa</string>
+    <string name="sensor_source_barometer">Barometer</string>
+    <string name="sensor_source_gnss">GNSS Alt</string>
+    <string name="sensor_source_battery">Battery thermal</string>
+    <string name="sensor_source_ambient">Ambient sensor</string>
+    <string name="cd_level_gauge">Vehicle inclinometer showing pitch %1$s degrees and roll %2$s degrees</string>
+
+    <!-- Comms screen -->
+    <string name="comms_tab_mesh">P2P Mesh</string>
+    <string name="comms_tab_rf">RF Scanner</string>
+    <string name="comms_channel_title">Local Dispatch Log</string>
+    <string name="comms_peers_format">%1$d Peers</string>
+    <string name="comms_input_hint">Log note or Wi-Fi Direct message</string>
+    <string name="comms_empty_messages_title">No local dispatches yet</string>
+    <string name="comms_empty_messages_body">Record field notes locally or discover nearby Wi-Fi Direct peers when in range.</string>
+    <string name="comms_action_discover">Discover Peers</string>
+    <string name="comms_action_stop_discover">Stop Scan</string>
+    <string name="comms_action_clear_chat">Clear Log</string>
+    <string name="comms_action_send">Send message</string>
+    <string name="comms_wifi_direct_ready">Wi-Fi Direct ready</string>
+    <string name="comms_wifi_direct_discovering">Scanning for peers…</string>
+    <string name="comms_wifi_direct_unavailable">Wi-Fi Direct unavailable</string>
+    <string name="comms_rf_action_scan">Scan RF</string>
+    <string name="comms_rf_empty_title">No signals captured</string>
+    <string name="comms_rf_empty_body">Grant location or nearby device permission and tap Scan RF to inspect nearby Wi-Fi and Bluetooth signals.</string>
+    <string name="comms_rf_permission_title">Permission required for RF scan</string>
+    <string name="comms_rf_permission_body">Android requires nearby device or location access to read local Wi-Fi access points and BLE beacons.</string>
+    <string name="comms_rf_grant_permission">Grant Permission</string>
+    <string name="comms_rf_wifi_disabled">Wi-Fi radio is turned off on this device.</string>
+    <string name="comms_rf_hidden_network">Hidden Network</string>
+
+    <!-- Map screen -->
+    <string name="map_status_gnss_locked">GNSS Locked</string>
+    <string name="map_status_searching">Searching GNSS…</string>
+    <string name="map_status_no_permission">Location Off</string>
+    <string name="map_status_provider_off">GPS Disabled</string>
+    <string name="map_banner_offline_setup">Offline map archives. Tap for setup.</string>
+    <string name="map_setup_title">Offline Maps Setup</string>
+    <string name="map_setup_body">To load offline vector or raster tiles without a network connection, copy your .mbtiles or .sqlite archives into this app directory:</string>
+    <string name="map_setup_found_format">%1$d archive(s) detected locally.</string>
+    <string name="map_setup_none_found">No offline archives detected yet.</string>
+    <string name="map_setup_done">Got it</string>
+    <string name="map_action_grant_location">Enable GNSS</string>
+    <string name="map_action_drop_waypoint">Drop Pin</string>
+    <string name="map_action_waypoints">Waypoints (%1$d)</string>
+    <string name="map_waypoint_dialog_title">Save Field Waypoint</string>
+    <string name="map_waypoint_label_hint">Waypoint label (e.g., Ridge Marker)</string>
+    <string name="map_waypoint_note_hint">Optional note</string>
+    <string name="map_waypoint_save">Save</string>
+    <string name="map_waypoints_empty">No waypoints recorded yet. Drop a pin to save coordinates offline.</string>
+    <string name="map_coord_placeholder">Waiting for satellite fix</string>
+    <string name="map_action_import_gpx">Import GPX</string>
+    <string name="map_action_export_gpx">Export GPX</string>
+    <string name="map_action_clear_route">Clear Route (%1$d)</string>
+    <string name="map_gpx_export_saved">Waypoints exported to GPX</string>
+    <string name="map_gpx_export_failed">Failed to export GPX file</string>
+    <string name="map_gpx_import_failed">Unable to read selected GPX file</string>
+    <string name="map_gpx_import_too_large">GPX file exceeds 2 MB safety limit</string>
+    <string name="map_waypoints_sheet_title">Saved Field Waypoints</string>
+    <string name="cd_tactical_map">Tactical offline grid displaying current position and saved waypoints</string>
+    <string name="cd_delete_waypoint">Delete waypoint</string>
+
+    <!-- Audio screen -->
+    <string name="audio_title_spectrogram">Spectrogram</string>
+    <string name="audio_title_analysis">ACOUSTIC TELEMETRY</string>
+    <string name="audio_label_mic_gain">Mic Sensitivity</string>
+    <string name="audio_label_peak_freq">Peak</string>
+    <string name="audio_label_rms">Level</string>
+    <string name="audio_status_recording">Recording Uncompressed WAV</string>
+    <string name="audio_status_monitoring">Live Spectrum Standby</string>
+    <string name="audio_status_idle">Tap record to capture PCM audio</string>
+    <string name="audio_permission_title">Microphone access needed</string>
+    <string name="audio_permission_body">Grant audio recording permission to analyze real-time FFT spectrum and record local uncompressed WAV clips.</string>
+    <string name="audio_grant_permission">Grant Mic Access</string>
+    <string name="audio_saved_clips">Saved Field Clips</string>
+    <string name="audio_empty_clips">No recorded clips yet.</string>
+    <string name="cd_record_toggle">Toggle audio recording</string>
+    <string name="cd_play_clip">Play recording</string>
+    <string name="cd_stop_clip">Stop playback</string>
+    <string name="audio_rename_dialog_title">Rename Field Clip</string>
+    <string name="audio_rename_label">Clip title</string>
+    <string name="audio_rename_save">Save</string>
+    <string name="audio_share_chooser_title">Share WAV Recording</string>
+    <string name="audio_share_missing_file">Audio file is missing from local storage</string>
+    <string name="cd_rename_clip">Rename recording</string>
+    <string name="cd_share_clip">Share recording</string>
+    <string name="cd_delete_clip">Delete recording</string>
+
+    <!-- Tools screen -->
+    <string name="tools_toggle_autosave">Auto-save Sensor Logs</string>
+    <string name="tools_toggle_keep_awake">Keep Screen Awake</string>
+    <string name="tools_toggle_metric">Metric Units</string>
+    <string name="tools_card_morse_title">Morse Code Transceiver</string>
+    <string name="tools_card_morse_desc">Transmit via LED flash or audio tone.</string>
+    <string name="tools_card_converter_title">Unit &amp; Coord Converter</string>
+    <string name="tools_card_converter_desc">Offline DMS, altitude, temp &amp; pressure math.</string>
+    <string name="tools_card_logbook_title">Sensor Logbook</string>
+    <string name="tools_card_logbook_desc">Review saved telemetry snapshots offline.</string>
+    <string name="tools_card_netdiag_title">Local Network Diagnostics</string>
+    <string name="tools_card_netdiag_desc">Inspect local interfaces &amp; gateway latency.</string>
+
+    <!-- Morse dialog -->
+    <string name="morse_dialog_title">Morse Transceiver</string>
+    <string name="morse_input_hint">Enter message (A–Z, 0–9)</string>
+    <string name="morse_use_torch">LED Torch</string>
+    <string name="morse_use_tone">Audio Tone</string>
+    <string name="morse_action_transmit">Transmit</string>
+    <string name="morse_action_stop">Stop</string>
+    <string name="morse_action_sos">Send SOS</string>
+    <string name="morse_torch_unavailable">Flashlight hardware unavailable; audio tone supported.</string>
+
+    <!-- Converter dialog -->
+    <string name="converter_dialog_title">Offline Converter</string>
+    <string name="converter_category_coords">Coords</string>
+    <string name="converter_category_elev">Elevation</string>
+    <string name="converter_category_temp">Temp</string>
+    <string name="converter_category_press">Pressure</string>
+
+    <!-- Logbook dialog -->
+    <string name="logbook_dialog_title">Sensor Logbook</string>
+    <string name="logbook_empty">No sensor snapshots recorded yet. Use Log Snapshot on the Sensors tab or enable auto-save.</string>
+    <string name="logbook_clear_all">Clear All</string>
+    <string name="logbook_export_csv">Export CSV</string>
+    <string name="logbook_export_saved">Sensor logbook exported to CSV</string>
+    <string name="logbook_export_failed">Failed to export CSV logbook</string>
+
+    <!-- Network diagnostics dialog -->
+    <string name="netdiag_dialog_title">Network Diagnostics</string>
+    <string name="netdiag_action_refresh">Run Check</string>
+    <string name="netdiag_no_interfaces">No active local IP interfaces detected.</string>
+    <string name="netdiag_gateway_label">Gateway Reachability</string>
+
+    <!-- Settings bottom sheet -->
+    <string name="settings_title">App Preferences</string>
+    <string name="settings_contrast_title">Theme Contrast</string>
+    <string name="settings_contrast_desc">Adjust dark palette and dynamic color intensity.</string>
+    <string name="settings_contrast_standard">Obsidian</string>
+    <string name="settings_contrast_high">AMOLED</string>
+    <string name="settings_contrast_dynamic">Dynamic</string>
+    <string name="settings_storage_title">Storage Management</string>
+    <string name="settings_storage_format">%1$s used locally (%2$d recordings, %3$d logs)</string>
+    <string name="settings_storage_clear_logs">Clear Logs</string>
+    <string name="settings_hardware_title">Hardware Inventory</string>
+    <string name="settings_hardware_desc">Inspect onboard sensors, vendor specs, and capabilities.</string>
+    <string name="settings_done">Done</string>
+
+    <!-- Sensors QNH dialog -->
+    <string name="sensor_qnh_dialog_title">Altimeter QNH Calibration</string>
+    <string name="sensor_qnh_dialog_body">Set local sea-level reference pressure (870–1085 hPa) for accurate barometric elevation.</string>
+    <string name="sensor_qnh_input_label">Sea-level pressure (hPa)</string>
+    <string name="sensor_qnh_reset_isa">Reset ISA Standard (1013.25 hPa)</string>
+    <string name="sensor_qnh_apply">Apply</string>
+
+    <!-- Comms identity & pin cards -->
+    <string name="comms_action_view_on_map">View on Map</string>
+    <string name="comms_action_retry">Retry</string>
+    <string name="comms_identity_dialog_title">Node Identity &amp; Encryption</string>
+    <string name="comms_identity_callsign_label">Operator callsign</string>
+    <string name="comms_identity_passphrase_label">Shared passphrase (leave blank to clear)</string>
+    <string name="comms_identity_disable_encryption">Disable Encryption &amp; Clear Key</string>
+    <string name="comms_identity_save">Save</string>
+    <string name="comms_identity_unencrypted_hint">Unencrypted mode. Enter a shared passphrase to encrypt P2P chat frames.</string>
+    <string name="comms_identity_encrypted_hint">AES-256-GCM active • Safety tag #%1$s</string>
+
+    <!-- Map manager, coordinate entry & trip stats -->
+    <string name="map_action_import_mbtiles">Import .mbtiles Archive</string>
+    <string name="map_action_switch_vector_grid">Switch to Vector Tactical Grid</string>
+    <string name="map_action_clear_track">Clear Track</string>
+    <string name="map_saved_archives_format">Saved Archives (%1$d)</string>
+    <string name="map_recorded_track_format">Recorded track: %1$d point(s)</string>
+    <string name="map_coord_dialog_title">Go to Coordinates</string>
+    <string name="map_coord_dialog_hint">Enter Decimal (37.7749, -122.4194) or DMS (37° 46\' 29.6\" N, 122° 25\' 9.8\" W).</string>
+    <string name="map_coord_input_label">Latitude, Longitude</string>
+    <string name="map_coord_input_error">Invalid decimal or DMS coordinate pair</string>
+    <string name="map_coord_label_hint">Waypoint label (optional)</string>
+    <string name="map_coord_action_jump">Jump</string>
+    <string name="map_coord_action_save_pin">Save Pin</string>
+    <string name="map_trip_stats_title">Recorded Trip Stats</string>
+    <string name="map_trip_stats_distance">Distance</string>
+    <string name="map_trip_stats_duration">Duration</string>
+    <string name="map_trip_stats_avg_speed">Avg Speed</string>
+    <string name="map_trip_stats_elev_gain">Elevation Gain</string>
+    <string name="map_trip_stats_elev_loss">Elevation Loss</string>
+    <string name="map_trip_stats_alt_range">Altitude Range</string>
+    <string name="map_trip_stats_points">Track Points</string>
+
+    <!-- Converter labels -->
+    <string name="converter_label_latitude">Latitude (decimal)</string>
+    <string name="converter_label_longitude">Longitude (decimal)</string>
+
+    <!-- Backup & Restore dialog -->
+    <string name="backup_dialog_title">Backup &amp; Restore</string>
+    <string name="backup_dialog_body">Exports all waypoints, track points, sensor logs, dispatch history, and recording metadata. Leave passphrase blank for plain JSON.</string>
+    <string name="backup_passphrase_label">Optional encryption passphrase</string>
+    <string name="backup_replace_title">Replace existing data on restore</string>
+    <string name="backup_replace_clear">Clears current tables first</string>
+    <string name="backup_replace_merge">Merges into existing records</string>
+    <string name="backup_export_plain">Export Plain JSON</string>
+    <string name="backup_export_encrypted">Export Encrypted Backup</string>
+    <string name="backup_import_action">Restore from Backup File</string>
+
+    <!-- SOS Beacon dialog -->
+    <string name="sos_title_active">SOS BEACON ACTIVE</string>
+    <string name="sos_title_idle">Emergency SOS Beacon</string>
+    <string name="sos_subtitle_active">Transmitting Morse ••• ——— •••</string>
+    <string name="sos_subtitle_idle">Configure outputs and tap Activate</string>
+    <string name="sos_card_gnss_ready">CURRENT GNSS POSITION</string>
+    <string name="sos_card_gnss_waiting">WAITING FOR GNSS FIX</string>
+    <string name="sos_waiting_body">Move outdoors or grant location access so your coordinates appear here.</string>
+    <string name="sos_action_copy_coords">Copy Coordinates</string>
+    <string name="sos_copied_message">Copied SOS coordinates</string>
+    <string name="sos_toggle_strobe">Screen Strobe</string>
+    <string name="sos_toggle_torch">Camera Torch SOS</string>
+    <string name="sos_toggle_tone">Audio Distress Chime</string>
+    <string name="sos_action_stop">STOP BEACON</string>
+    <string name="sos_action_activate">ACTIVATE SOS BEACON</string>
+
+    <!-- Common -->
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_done">Done</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copied">Copied to clipboard</string>
+    <string name="cd_show_passphrase">Show passphrase</string>
+    <string name="cd_hide_passphrase">Hide passphrase</string>
+
+    <!-- Elevation profile chart -->
+    <string name="map_elev_profile_title">Elevation Profile</string>
+    <string name="map_elev_tab_track">Recorded Track</string>
+    <string name="map_elev_tab_route">GPX Route</string>
+    <string name="map_elev_no_data">Record a track or import a GPX route with elevation data to view the profile.</string>
+    <string name="cd_elevation_profile_chart">Elevation profile chart</string>
+
+    <!-- Waypoint categories & editing -->
+    <string name="map_waypoint_edit_title">Edit Waypoint</string>
+    <string name="map_waypoint_category_label">Category</string>
+    <string name="map_waypoint_filter_all">All</string>
+    <string name="cd_edit_waypoint">Edit waypoint</string>
+    <string name="map_waypoint_save_changes">Save Changes</string>
+    <string name="cd_clear_bearing_target">Clear bearing target</string>
+    <string name="cd_navigate_to_waypoint">Navigate to waypoint</string>
+
+    <!-- Comms SOS GPS alert -->
+    <string name="comms_action_send_sos">Broadcast SOS GPS alert</string>
+    <string name="comms_sos_badge">SOS ALERT</string>
+    <string name="comms_sos_waiting_fix">Waiting for GNSS fix before broadcasting SOS alert.</string>
+    <string name="comms_sos_sent_notice">SOS GPS alert broadcast</string>
+    <string name="comms_sos_confirm_title">Broadcast SOS Alert?</string>
+    <string name="comms_sos_confirm_body">Sends a high-priority SOS card with your current GNSS coordinates to the active P2P chat channel.</string>
+    <string name="comms_sos_confirm_send">Broadcast SOS</string>
+
+    <!-- Audio dB threshold auto-record trigger -->
+    <string name="audio_trigger_title">dB Auto-Record Trigger</string>
+    <string name="audio_trigger_subtitle">Starts WAV recording automatically above threshold and stops after quiet hold.</string>
+    <string name="audio_trigger_threshold_label">Threshold</string>
+    <string name="audio_trigger_hold_label">Quiet hold</string>
+    <string name="audio_trigger_status_armed">ARMED</string>
+    <string name="audio_trigger_status_triggered">TRIGGERED</string>
+    <string name="audio_trigger_status_off">OFF</string>
+    <string name="audio_trigger_saved_notice">Auto-recorded clip saved</string>
+
+    <!-- ToolsScreen extracted literals -->
+    <string name="tools_toggle_autosave_subtitle">Logs snapshots every 15s while active</string>
+    <string name="tools_toggle_keep_awake_subtitle">Prevents screen timeout during surveys</string>
+    <string name="tools_toggle_metric_subtitle">Meters &amp; Celsius vs Feet &amp; Fahrenheit</string>
+    <string name="tools_toggle_true_north">True North Declination</string>
+    <string name="tools_toggle_true_north_subtitle">Applies offline geomagnetic correction to compass headings</string>
+    <string name="tools_card_logbook_desc_format">%1$s (%2$d entries)</string>
+    <string name="tools_card_sos_title">Emergency SOS Beacon</string>
+    <string name="tools_card_sos_desc">Full-screen strobe, torch SOS, distress chime &amp; live GPS card</string>
+    <string name="tools_card_backup_title">Backup &amp; Restore</string>
+    <string name="tools_card_backup_desc">Plain or AES-256-GCM encrypted full-database JSON snapshot</string>
+    <string name="tools_card_checklist_title">Field Checklist &amp; Gear Kit</string>
+    <string name="tools_card_checklist_desc_format">%1$d / %2$d items packed &amp; verified offline</string>
+    <string name="tools_card_checklist_empty">Track essential gear, safety checks &amp; supplies offline.</string>
+    <string name="tools_backup_exported_plain">Backup JSON exported</string>
+    <string name="tools_backup_exported_encrypted">Encrypted backup exported</string>
+    <string name="tools_backup_write_failed">Unable to write backup file</string>
+    <string name="tools_backup_read_failed">Unable to read backup file</string>
+    <string name="tools_backup_too_large">Backup exceeds 20 MB safety limit</string>
+    <string name="tools_backup_restored_format">Restored %1$d field record(s)</string>
+    <string name="tools_backup_unavailable">Backup unavailable</string>
+    <string name="tools_restore_unavailable">Restore unavailable</string>
+
+    <!-- Field Checklist dialog -->
+    <string name="checklist_dialog_title">Field Checklist &amp; Gear Kit</string>
+    <string name="checklist_progress_format">%1$d of %2$d packed</string>
+    <string name="checklist_add_hint">Add gear item (e.g., Headlamp)</string>
+    <string name="checklist_action_add">Add</string>
+    <string name="checklist_action_load_starter">Load Starter Kit</string>
+    <string name="checklist_action_reset_checks">Uncheck All</string>
+    <string name="checklist_empty_body">No items yet. Load a ready-made offline field starter kit or add your own gear.</string>
+    <string name="checklist_filter_all">All</string>
+    <string name="cd_delete_checklist_item">Delete checklist item</string>
+
+    <!-- Declination / True vs Magnetic North -->
+    <string name="north_ref_true">T</string>
+    <string name="north_ref_mag">M</string>
+    <string name="north_toggle_true_label">True N</string>
+    <string name="north_toggle_mag_label">Mag N</string>
+    <string name="cd_toggle_north_reference">Toggle True North vs Magnetic North heading</string>
+
+    <!-- Audio FFT peak hold -->
+    <string name="audio_peak_hold_label">Peak Hold</string>
+    <string name="cd_toggle_peak_hold">Toggle peak-hold trace</string>
+    <string name="cd_reset_peak_hold">Reset peak-hold trace</string>
+
+    <!-- Comms voice notes & auto-reconnect -->
+    <string name="comms_action_attach_voice">Attach voice note</string>
+    <string name="comms_voice_picker_title">Send Voice Note</string>
+    <string name="comms_voice_picker_subtitle">Pick a saved WAV clip up to 512 KB to send over the P2P link.</string>
+    <string name="comms_voice_picker_empty">No saved WAV recordings yet. Record a short clip in the Audio tab first.</string>
+    <string name="comms_voice_label">Voice Note</string>
+    <string name="comms_voice_too_large">Clip exceeds 512 KB P2P voice-note limit.</string>
+    <string name="comms_voice_missing_file">Voice-note audio file is missing on disk.</string>
+    <string name="comms_voice_sent_notice">Voice note queued on P2P link</string>
+    <string name="comms_voice_received_notice">Received voice note from %1$s</string>
+    <string name="comms_auto_reconnect_label">Auto-reconnect</string>
+    <string name="comms_reconnect_last_format">Reconnect %1$s</string>
+    <string name="comms_reconnecting_format">Reconnecting %1$s (%2$d/%3$d)…</string>
+    <string name="cd_play_voice_note">Play voice note</string>
+    <string name="cd_stop_voice_note">Stop voice note</string>
+</resources>
+
