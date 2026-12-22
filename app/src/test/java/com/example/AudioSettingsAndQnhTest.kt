@@ -1,6 +1,8 @@
-package com.example
+﻿package com.example
 
 import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.common.AppResult
@@ -20,14 +22,17 @@ import com.example.ui.sensors.SensorsViewModel
 import com.example.ui.settings.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executor
 
 /**
  * Tests covering Audio clip management & gain persistence, Settings contrast &
@@ -48,19 +54,24 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class AudioSettingsAndQnhTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private val syncExecutor = Executor { command -> command.run() }
 
     private lateinit var context: Context
     private lateinit var database: OffStackDatabase
     private lateinit var repository: FieldDataRepository
     private lateinit var preferences: OffStackPreferences
+    private lateinit var viewModelStore: ViewModelStore
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
+        viewModelStore = ViewModelStore()
         database = Room.inMemoryDatabaseBuilder(context, OffStackDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(syncExecutor)
+            .setTransactionExecutor(syncExecutor)
             .build()
         repository = FieldDataRepository(database, DefaultDispatchersProvider())
         preferences = OffStackPreferences(context)
@@ -74,18 +85,34 @@ class AudioSettingsAndQnhTest {
 
     @After
     fun tearDown() {
+        viewModelStore.clear()
         database.close()
         Dispatchers.resetMain()
     }
 
+    private fun <T : ViewModel> register(key: String, viewModel: T): T {
+        viewModelStore.put(key, viewModel)
+        return viewModel
+    }
+
+    private suspend fun <T> Flow<T>.awaitFirst(
+        timeoutMillis: Long = 10_000L,
+        predicate: (T) -> Boolean,
+    ): T = withContext(Dispatchers.Default.limitedParallelism(1)) {
+        withTimeout(timeoutMillis) { first(predicate) }
+    }
+
     @Test
     fun `AudioViewModel renames, rejects blank titles, clamps mic gain, and deletes clips`() = runTest {
-        val viewModel = AudioViewModel(
-            audioEngine = AudioCaptureEngine(context),
-            preferences = preferences,
-            repository = repository,
+        val viewModel = register(
+            "audio",
+            AudioViewModel(
+                audioEngine = AudioCaptureEngine(context),
+                preferences = preferences,
+                repository = repository,
+            ),
         )
-        val collector = launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         val clipId = repository.saveRecording(
             AudioRecording(
@@ -97,73 +124,75 @@ class AudioSettingsAndQnhTest {
             ),
         )
         assertTrue(clipId is AppResult.Success)
-        val inserted = repository.observeRecordings().first { it.isNotEmpty() }.single()
+        val inserted = repository.observeRecordings().awaitFirst { it.isNotEmpty() }.single()
         assertEquals((clipId as AppResult.Success).data, inserted.id)
 
         // Blank rename must fail without mutating stored title.
         viewModel.renameClip(inserted, "   ")
         advanceUntilIdle()
-        assertEquals("Initial Clip", repository.observeRecordings().first().single().title)
-        assertNotNull(viewModel.uiState.first { it.feedbackMessage != null }.feedbackMessage)
+        assertEquals("Initial Clip", repository.observeRecordings().awaitFirst { it.isNotEmpty() }.single().title)
+        assertNotNull(viewModel.uiState.awaitFirst { it.feedbackMessage != null }.feedbackMessage)
 
         viewModel.consumeFeedback()
         viewModel.renameClip(inserted, "  Canyon Echo  ")
         advanceUntilIdle()
-        val renamed = repository.observeRecordings().first { it.single().title == "Canyon Echo" }.single()
+        val renamed = repository.observeRecordings().awaitFirst { it.singleOrNull()?.title == "Canyon Echo" }.single()
         assertEquals("Canyon Echo", renamed.title)
 
         viewModel.updateMicGain(150)
         advanceUntilIdle()
-        assertEquals(100, preferences.preferencesFlow.first { it.micGainPercent == 100 }.micGainPercent)
+        assertEquals(100, preferences.preferencesFlow.awaitFirst { it.micGainPercent == 100 }.micGainPercent)
 
         viewModel.updateMicGain(2)
         advanceUntilIdle()
-        assertEquals(10, preferences.preferencesFlow.first { it.micGainPercent == 10 }.micGainPercent)
+        assertEquals(10, preferences.preferencesFlow.awaitFirst { it.micGainPercent == 10 }.micGainPercent)
 
         viewModel.deleteClip(renamed)
         advanceUntilIdle()
-        assertTrue(repository.observeRecordings().first { it.isEmpty() }.isEmpty())
-
-        collector.cancel()
+        assertTrue(repository.observeRecordings().awaitFirst { it.isEmpty() }.isEmpty())
     }
 
     @Test
     fun `SettingsViewModel persists contrast mode, refreshes diagnostics, and clears logs`() = runTest {
-        val viewModel = SettingsViewModel(
-            preferences = preferences,
-            repository = repository,
-            storageInspector = StorageInspector(context),
-            sensorSource = SensorTelemetrySource(context),
+        val viewModel = register(
+            "settings",
+            SettingsViewModel(
+                preferences = preferences,
+                repository = repository,
+                storageInspector = StorageInspector(context),
+                sensorSource = SensorTelemetrySource(context),
+            ),
         )
-        val collector = launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         viewModel.setThemeContrast(ThemeContrastMode.AMOLED)
         advanceUntilIdle()
         assertEquals(
             ThemeContrastMode.AMOLED,
-            viewModel.uiState.first { it.preferences.themeContrast == ThemeContrastMode.AMOLED }.preferences.themeContrast,
+            viewModel.uiState.awaitFirst { it.preferences.themeContrast == ThemeContrastMode.AMOLED }.preferences.themeContrast,
         )
 
         viewModel.setHardwareDialogVisible(true)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.first { it.showHardwareDialog }.showHardwareDialog)
+        assertTrue(viewModel.uiState.awaitFirst { it.showHardwareDialog }.showHardwareDialog)
 
         viewModel.clearLogs()
         advanceUntilIdle()
         assertEquals(0, viewModel.uiState.value.storageSummary.logCount)
-
-        collector.cancel()
     }
 
     @Test
     fun `SensorsViewModel clamps QNH pressure, ignores non-finite values, and caps sparkline samples`() = runTest {
-        val viewModel = SensorsViewModel(
-            sensorSource = SensorTelemetrySource(context),
-            locationSource = LocationSource(context),
-            preferences = preferences,
-            repository = repository,
+        val viewModel = register(
+            "sensors",
+            SensorsViewModel(
+                sensorSource = SensorTelemetrySource(context),
+                locationSource = LocationSource(context),
+                preferences = preferences,
+                repository = repository,
+            ),
         )
-        val collector = launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         viewModel.setQnhDialogVisible(true)
         viewModel.updateQnhPressure(Float.NaN)
@@ -172,7 +201,7 @@ class AudioSettingsAndQnhTest {
 
         viewModel.updateQnhPressure(500f)
         advanceUntilIdle()
-        val lowState = viewModel.uiState.first {
+        val lowState = viewModel.uiState.awaitFirst {
             it.qnhPressureHpa == OffStackPreferences.MIN_QNH_HPA && !it.showQnhDialog
         }
         assertFalse(lowState.showQnhDialog)
@@ -181,7 +210,7 @@ class AudioSettingsAndQnhTest {
         advanceUntilIdle()
         assertEquals(
             OffStackPreferences.MAX_QNH_HPA,
-            viewModel.uiState.first { it.qnhPressureHpa == OffStackPreferences.MAX_QNH_HPA }.qnhPressureHpa,
+            viewModel.uiState.awaitFirst { it.qnhPressureHpa == OffStackPreferences.MAX_QNH_HPA }.qnhPressureHpa,
             0.01f,
         )
 
@@ -195,19 +224,20 @@ class AudioSettingsAndQnhTest {
         assertEquals(SensorsViewModel.MAX_HISTORY_SAMPLES, samples.size)
         assertEquals(16f, samples.first(), 0.001f)
         assertEquals(39f, samples.last(), 0.001f)
-
-        collector.cancel()
     }
 
     @Test
     fun `MapViewModel imports GPX waypoints and route overlay, exports GPX, and clears overlay`() = runTest {
-        val viewModel = MapViewModel(
-            locationSource = LocationSource(context),
-            repository = repository,
-            storageInspector = StorageInspector(context),
-            preferences = preferences,
+        val viewModel = register(
+            "map",
+            MapViewModel(
+                locationSource = LocationSource(context),
+                repository = repository,
+                storageInspector = StorageInspector(context),
+                preferences = preferences,
+            ),
         )
-        val collector = launch { viewModel.uiState.collect {} }
+        backgroundScope.launch { viewModel.uiState.collect {} }
 
         val gpx = """
             <gpx version="1.1">
@@ -222,7 +252,7 @@ class AudioSettingsAndQnhTest {
         viewModel.importGpxContent(gpx)
         advanceUntilIdle()
 
-        val stateWithRoute = viewModel.uiState.first { it.importedRoutePoints.size == 2 && it.waypoints.size == 1 }
+        val stateWithRoute = viewModel.uiState.awaitFirst { it.importedRoutePoints.size == 2 && it.waypoints.size == 1 }
         assertEquals("Base", stateWithRoute.waypoints.single().label)
 
         val exported = viewModel.buildGpxExport()
@@ -230,8 +260,6 @@ class AudioSettingsAndQnhTest {
 
         viewModel.clearImportedRoute()
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.first { it.importedRoutePoints.isEmpty() }.importedRoutePoints.isEmpty())
-
-        collector.cancel()
+        assertTrue(viewModel.uiState.awaitFirst { it.importedRoutePoints.isEmpty() }.importedRoutePoints.isEmpty())
     }
 }
