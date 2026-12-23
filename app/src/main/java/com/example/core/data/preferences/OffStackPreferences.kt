@@ -25,7 +25,13 @@ private val Context.offStackDataStore: DataStore<Preferences> by preferencesData
  * Typed wrapper around Jetpack DataStore Preferences for client-side toggles,
  * unit systems, contrast theme modes, QNH pressure calibration, and mic gain.
  */
-class OffStackPreferences(private val context: Context) {
+class OffStackPreferences(
+    private val context: Context,
+    private val dataStoreOverride: DataStore<Preferences>? = null,
+) {
+
+    private val dataStore: DataStore<Preferences>
+        get() = dataStoreOverride ?: context.offStackDataStore
 
     private object Keys {
         val THEME_CONTRAST = stringPreferencesKey("theme_contrast")
@@ -42,7 +48,7 @@ class OffStackPreferences(private val context: Context) {
     }
 
     /** Continuously emits validated [AppPreferences], falling back cleanly on I/O errors. */
-    val preferencesFlow: Flow<AppPreferences> = context.offStackDataStore.data
+    val preferencesFlow: Flow<AppPreferences> = dataStore.data
         .catch { exception ->
             if (exception is IOException) {
                 emit(androidx.datastore.preferences.core.emptyPreferences())
@@ -72,30 +78,30 @@ class OffStackPreferences(private val context: Context) {
         }
 
     suspend fun setThemeContrast(mode: ThemeContrastMode) {
-        context.offStackDataStore.edit { it[Keys.THEME_CONTRAST] = mode.name }
+        dataStore.edit { it[Keys.THEME_CONTRAST] = mode.name }
     }
 
     suspend fun setAutoSaveSensorLogs(enabled: Boolean) {
-        context.offStackDataStore.edit { it[Keys.AUTO_SAVE_SENSOR_LOGS] = enabled }
+        dataStore.edit { it[Keys.AUTO_SAVE_SENSOR_LOGS] = enabled }
     }
 
     suspend fun setKeepScreenAwake(enabled: Boolean) {
-        context.offStackDataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
+        dataStore.edit { it[Keys.KEEP_SCREEN_AWAKE] = enabled }
     }
 
     suspend fun setUseMetricUnits(metric: Boolean) {
-        context.offStackDataStore.edit { it[Keys.USE_METRIC_UNITS] = metric }
+        dataStore.edit { it[Keys.USE_METRIC_UNITS] = metric }
     }
 
     suspend fun setMicGainPercent(percent: Int) {
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.MIC_GAIN_PERCENT] = percent.coerceIn(10, 100)
         }
     }
 
     suspend fun setSeaLevelPressureHpa(hpa: Float) {
         if (!hpa.isFinite()) return
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.SEA_LEVEL_PRESSURE_HPA] = hpa.coerceIn(MIN_QNH_HPA, MAX_QNH_HPA)
         }
     }
@@ -108,25 +114,25 @@ class OffStackPreferences(private val context: Context) {
             .trim()
             .take(MAX_CALLSIGN_CHARS)
             .ifEmpty { DEFAULT_CALLSIGN }
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.CALLSIGN] = clean
         }
     }
 
     suspend fun setEncryptedP2pPassphrase(sealedBlob: String) {
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.ENCRYPTED_P2P_PASSPHRASE] = sealedBlob
         }
     }
 
     suspend fun setUseTrueNorth(enabled: Boolean) {
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.USE_TRUE_NORTH] = enabled
         }
     }
 
     suspend fun setAutoReconnectP2p(enabled: Boolean) {
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.AUTO_RECONNECT_P2P] = enabled
         }
     }
@@ -134,7 +140,7 @@ class OffStackPreferences(private val context: Context) {
     suspend fun setLastP2pHost(hostAddress: String) {
         val clean = hostAddress.trim().take(64)
         if (clean.isNotEmpty() && !LocalHostValidator.isAllowedLocalHost(clean)) return
-        context.offStackDataStore.edit {
+        dataStore.edit {
             it[Keys.LAST_P2P_HOST] = clean
         }
     }

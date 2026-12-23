@@ -1,6 +1,7 @@
-﻿package com.example
+package com.example
 
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
@@ -20,8 +21,11 @@ import com.example.ui.audio.AudioViewModel
 import com.example.ui.map.MapViewModel
 import com.example.ui.sensors.SensorsViewModel
 import com.example.ui.settings.SettingsViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,10 +43,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 import java.util.concurrent.Executor
 
 /**
@@ -54,12 +61,16 @@ import java.util.concurrent.Executor
 @Config(sdk = [36])
 class AudioSettingsAndQnhTest {
 
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
     private val testDispatcher = UnconfinedTestDispatcher()
     private val syncExecutor = Executor { command -> command.run() }
 
     private lateinit var context: Context
     private lateinit var database: OffStackDatabase
     private lateinit var repository: FieldDataRepository
+    private lateinit var dataStoreScope: CoroutineScope
     private lateinit var preferences: OffStackPreferences
     private lateinit var viewModelStore: ViewModelStore
 
@@ -74,7 +85,12 @@ class AudioSettingsAndQnhTest {
             .setTransactionExecutor(syncExecutor)
             .build()
         repository = FieldDataRepository(database, DefaultDispatchersProvider())
-        preferences = OffStackPreferences(context)
+        dataStoreScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        val testDataStore = PreferenceDataStoreFactory.create(
+            scope = dataStoreScope,
+            produceFile = { tempFolder.newFile("offstack_prefs_${UUID.randomUUID()}.preferences_pb") },
+        )
+        preferences = OffStackPreferences(context, dataStoreOverride = testDataStore)
         runBlocking {
             preferences.setAutoSaveSensorLogs(false)
             preferences.setSeaLevelPressureHpa(OffStackPreferences.STANDARD_QNH_HPA)
@@ -86,6 +102,7 @@ class AudioSettingsAndQnhTest {
     @After
     fun tearDown() {
         viewModelStore.clear()
+        dataStoreScope.cancel()
         database.close()
         Dispatchers.resetMain()
     }
