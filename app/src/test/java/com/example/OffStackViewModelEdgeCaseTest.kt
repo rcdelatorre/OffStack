@@ -3,7 +3,7 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
-import com.example.core.common.DefaultDispatchersProvider
+import com.example.core.common.DispatchersProvider
 import com.example.core.data.local.OffStackDatabase
 import com.example.core.data.preferences.OffStackPreferences
 import com.example.core.data.repository.FieldDataRepository
@@ -56,14 +56,23 @@ class OffStackViewModelEdgeCaseTest {
     private lateinit var repository: FieldDataRepository
     private lateinit var preferences: OffStackPreferences
 
+    private val syncExecutor = java.util.concurrent.Executor { command -> command.run() }
+    private val testDispatchers = object : DispatchersProvider {
+        override val io = testDispatcher
+        override val default = testDispatcher
+        override val main = testDispatcher
+    }
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         context = ApplicationProvider.getApplicationContext()
         database = Room.inMemoryDatabaseBuilder(context, OffStackDatabase::class.java)
             .allowMainThreadQueries()
+            .setQueryExecutor(syncExecutor)
+            .setTransactionExecutor(syncExecutor)
             .build()
-        repository = FieldDataRepository(database, DefaultDispatchersProvider())
+        repository = FieldDataRepository(database, testDispatchers)
         preferences = OffStackPreferences(context)
         kotlinx.coroutines.runBlocking {
             preferences.setAutoSaveSensorLogs(false)
