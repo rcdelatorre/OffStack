@@ -96,8 +96,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
+          VERSION_NUM="${TAG#v}"
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          awk -v hdr="## [${VERSION_NUM}]" '
+            index($0, hdr) == 1 { found=1; next }
+            found && index($0, "## [") == 1 { exit }
+            found && $0 == "---" { exit }
+            found && !started && NF == 0 { next }
+            found { started=1; print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+
+          if [ -s "$NOTES_FILE" ]; then
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES_FILE"
+              gh release upload "$TAG" "$APK_PATH" --clobber
+            else
+              gh release create "$TAG" "$APK_PATH" --title "$TAG" --notes-file "$NOTES_FILE"
+            fi
           else
-            gh release create "$TAG" "$APK_PATH" --title "$TAG" --generate-notes
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$APK_PATH" --clobber
+            else
+              gh release create "$TAG" "$APK_PATH" --title "$TAG" --generate-notes
+            fi
           fi
