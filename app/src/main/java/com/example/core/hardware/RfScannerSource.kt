@@ -92,6 +92,7 @@ class RfScannerSource(private val context: Context) {
                         rssiDbm = result.level,
                         strengthPercent = normalizedStrength,
                         isSecured = secured,
+                        frequencyMhz = result.frequency,
                     )
                 }
 

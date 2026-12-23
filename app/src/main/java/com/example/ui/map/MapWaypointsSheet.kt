@@ -18,11 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.common.TelemetryFormatters
 import com.example.core.common.TestTags
+import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.FieldWaypoint
 import com.example.core.domain.model.WaypointCategory
 import com.example.core.domain.util.CoordinateConverter
@@ -158,6 +162,8 @@ internal fun WaypointsSheetContent(
     trackPointCount: Int,
     currentLat: Double?,
     currentLon: Double?,
+    coordinateFormat: CoordinateFormat = CoordinateFormat.DD,
+    onCopyCoords: (String) -> Unit = {},
     onSelectTarget: (Long?) -> Unit,
     onEdit: (FieldWaypoint, String, String, WaypointCategory) -> Unit = { _, _, _, _ -> },
     onDelete: (Long) -> Unit,
@@ -166,11 +172,20 @@ internal fun WaypointsSheetContent(
     onExportGpx: () -> Unit,
 ) {
     var activeFilter by remember { mutableStateOf<WaypointCategory?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
     var editingWaypoint by remember { mutableStateOf<FieldWaypoint?>(null) }
     val telemetry = MaterialTheme.telemetryColors
 
-    val visibleWaypoints = remember(waypoints, activeFilter) {
-        if (activeFilter == null) waypoints else waypoints.filter { it.category == activeFilter }
+    val visibleWaypoints = remember(waypoints, activeFilter, searchQuery) {
+        val needle = searchQuery.trim()
+        waypoints.filter { wp ->
+            val matchesCategory = activeFilter == null || wp.category == activeFilter
+            val matchesSearch = needle.isEmpty() ||
+                wp.label.contains(needle, ignoreCase = true) ||
+                wp.note.contains(needle, ignoreCase = true) ||
+                wp.category.label.contains(needle, ignoreCase = true)
+            matchesCategory && matchesSearch
+        }
     }
 
     Column(
@@ -238,6 +253,25 @@ internal fun WaypointsSheetContent(
 
         if (waypoints.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(stringResource(R.string.map_waypoint_search_hint)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.action_cancel))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(TestTags.MAP_WAYPOINT_SEARCH_INPUT),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             LazyRow(
                 contentPadding = PaddingValues(end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,7 +307,9 @@ internal fun WaypointsSheetContent(
 
         if (visibleWaypoints.isEmpty()) {
             Text(
-                text = stringResource(R.string.map_waypoints_empty),
+                text = stringResource(
+                    if (waypoints.isEmpty()) R.string.map_waypoints_empty else R.string.map_waypoints_no_match,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 24.dp),
@@ -283,6 +319,11 @@ internal fun WaypointsSheetContent(
                 items(visibleWaypoints, key = { it.id }) { wp ->
                     val isTarget = wp.id == targetWaypointId
                     val catColor = telemetry.waypointColor(wp.category)
+                    val formattedWpCoords = TelemetryFormatters.formatCoordinates(
+                        wp.latitude,
+                        wp.longitude,
+                        coordinateFormat,
+                    )
                     Surface(
                         color = if (isTarget) {
                             MaterialTheme.colorScheme.secondaryContainer
@@ -325,7 +366,7 @@ internal fun WaypointsSheetContent(
                                     }
                                 }
                                 Text(
-                                    text = TelemetryFormatters.formatCoordPair(wp.latitude, wp.longitude),
+                                    text = formattedWpCoords,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = telemetry.signalGood,
                                 )
@@ -355,6 +396,18 @@ internal fun WaypointsSheetContent(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                            }
+
+                            IconButton(
+                                onClick = { onCopyCoords(formattedWpCoords) },
+                                modifier = Modifier.testTag(TestTags.MAP_WAYPOINT_COPY_PREFIX + wp.id),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = stringResource(R.string.cd_copy_waypoint_coords),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
 
                             IconButton(

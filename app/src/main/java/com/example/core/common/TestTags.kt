@@ -45,6 +45,12 @@ object TestTags {
     const val COMMS_VOICE_PICK_PREFIX = "comms_voice_pick_"
     const val COMMS_AUTO_RECONNECT_CHIP = "comms_auto_reconnect_chip"
     const val COMMS_RECONNECT_LAST_CHIP = "comms_reconnect_last_chip"
+    const val COMMS_SEARCH_TOGGLE = "comms_search_toggle"
+    const val COMMS_SEARCH_INPUT = "comms_search_input"
+    const val COMMS_EXPORT_BUTTON = "comms_export_button"
+    const val COMMS_RF_SEARCH_INPUT = "comms_rf_search_input"
+    const val COMMS_RF_EXPORT_CSV_BUTTON = "comms_rf_export_csv_button"
+    const val COMMS_RF_BAND_PREFIX = "comms_rf_band_"
 
     // Map
     const val MAP_SETUP_BANNER = "map_setup_banner"
@@ -80,6 +86,9 @@ object TestTags {
     const val MAP_WAYPOINT_CATEGORY_PREFIX = "map_waypoint_category_"
     const val MAP_WAYPOINT_FILTER_PREFIX = "map_waypoint_filter_"
     const val MAP_WAYPOINT_EDIT_PREFIX = "map_waypoint_edit_"
+    const val MAP_WAYPOINT_COPY_PREFIX = "map_waypoint_copy_"
+    const val MAP_WAYPOINT_SEARCH_INPUT = "map_waypoint_search_input"
+    const val MAP_COORD_FORMAT_CHIP = "map_coord_format_chip"
 
     // Audio
     const val AUDIO_GAIN_SLIDER = "audio_gain_slider"
@@ -111,6 +120,11 @@ object TestTags {
     const val CHECKLIST_ITEM_PREFIX = "checklist_item_"
     const val CHECKLIST_DELETE_PREFIX = "checklist_delete_"
     const val LOGBOOK_EXPORT_CSV_BUTTON = "logbook_export_csv_button"
+    const val LOGBOOK_EXPORT_TXT_BUTTON = "logbook_export_txt_button"
+    const val LOGBOOK_SEARCH_INPUT = "logbook_search_input"
+    const val LOGBOOK_STATS_CARD = "logbook_stats_card"
+    const val LOGBOOK_FILTER_PREFIX = "logbook_filter_"
+    const val LOGBOOK_DELETE_PREFIX = "logbook_delete_"
     const val BACKUP_EXPORT_BUTTON = "backup_export_button"
     const val BACKUP_IMPORT_BUTTON = "backup_import_button"
     const val BACKUP_PASSPHRASE_INPUT = "backup_passphrase_input"
@@ -126,4 +140,7 @@ object TestTags {
     // Settings sheet
     const val SETTINGS_DONE_BUTTON = "settings_done_button"
     const val SETTINGS_CLEAR_LOGS_BUTTON = "settings_clear_logs_button"
+    const val SETTINGS_GPS_ONLY_SWITCH = "settings_gps_only_switch"
+    const val SETTINGS_ABOUT_CARD = "settings_about_card"
+    const val SETTINGS_COORD_FORMAT_PREFIX = "settings_coord_format_"
 }

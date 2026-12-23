@@ -68,6 +68,18 @@
     <string name="comms_rf_grant_permission">Grant Permission</string>
     <string name="comms_rf_wifi_disabled">Wi-Fi radio is turned off on this device.</string>
     <string name="comms_rf_hidden_network">Hidden Network</string>
+    <string name="comms_action_search">Search messages</string>
+    <string name="comms_search_hint">Search messages or sender</string>
+    <string name="comms_search_empty">No messages match your search.</string>
+    <string name="comms_action_export_txt">Export log (.txt)</string>
+    <string name="comms_export_saved">Dispatch log exported</string>
+    <string name="comms_export_failed">Failed to export dispatch log</string>
+    <string name="comms_rf_search_hint">Filter by SSID, channel, or BSSID</string>
+    <string name="comms_rf_no_match">No RF signals match your filter.</string>
+    <string name="comms_rf_export_csv">Export RF scan (.csv)</string>
+    <string name="comms_rf_export_saved">RF scan exported to CSV</string>
+    <string name="comms_rf_export_failed">Failed to export RF scan CSV</string>
+    <string name="comms_rf_count_format">%1$d of %2$d signal(s)</string>
 
     <!-- Map screen -->
     <string name="map_status_gnss_locked">GNSS Locked</string>
@@ -99,6 +111,10 @@
     <string name="map_waypoints_sheet_title">Saved Field Waypoints</string>
     <string name="cd_tactical_map">Tactical offline grid displaying current position and saved waypoints</string>
     <string name="cd_delete_waypoint">Delete waypoint</string>
+    <string name="cd_copy_waypoint_coords">Copy waypoint coordinates</string>
+    <string name="cd_cycle_coord_format">Cycle coordinate display format</string>
+    <string name="map_waypoint_search_hint">Search waypoints, notes, or category</string>
+    <string name="map_waypoints_no_match">No waypoints match your filter or search.</string>
 
     <!-- Audio screen -->
     <string name="audio_title_spectrogram">Spectrogram</string>
@@ -133,7 +149,7 @@
     <string name="tools_card_morse_title">Morse Code Transceiver</string>
     <string name="tools_card_morse_desc">Transmit via LED flash or audio tone.</string>
     <string name="tools_card_converter_title">Unit &amp; Coord Converter</string>
-    <string name="tools_card_converter_desc">Offline DMS, altitude, temp &amp; pressure math.</string>
+    <string name="tools_card_converter_desc">Offline DMS, UTM, MGRS, altitude, temp &amp; pressure math.</string>
     <string name="tools_card_logbook_title">Sensor Logbook</string>
     <string name="tools_card_logbook_desc">Review saved telemetry snapshots offline.</string>
     <string name="tools_card_netdiag_title">Local Network Diagnostics</string>
@@ -161,8 +177,18 @@
     <string name="logbook_empty">No sensor snapshots recorded yet. Use Log Snapshot on the Sensors tab or enable auto-save.</string>
     <string name="logbook_clear_all">Clear All</string>
     <string name="logbook_export_csv">Export CSV</string>
+    <string name="logbook_export_txt">Export TXT</string>
     <string name="logbook_export_saved">Sensor logbook exported to CSV</string>
     <string name="logbook_export_failed">Failed to export CSV logbook</string>
+    <string name="logbook_export_txt_saved">Sensor logbook exported to TXT</string>
+    <string name="logbook_export_txt_failed">Failed to export TXT logbook</string>
+    <string name="logbook_search_hint">Filter by date or reading</string>
+    <string name="logbook_no_match">No log entries match your filter.</string>
+    <plurals name="logbook_stats_title">
+        <item quantity="one">Summary (%1$d entry)</item>
+        <item quantity="other">Summary (%1$d entries)</item>
+    </plurals>
+    <string name="cd_delete_log_entry">Delete sensor log entry</string>
 
     <!-- Network diagnostics dialog -->
     <string name="netdiag_dialog_title">Network Diagnostics</string>
@@ -182,6 +208,13 @@
     <string name="settings_storage_clear_logs">Clear Logs</string>
     <string name="settings_hardware_title">Hardware Inventory</string>
     <string name="settings_hardware_desc">Inspect onboard sensors, vendor specs, and capabilities.</string>
+    <string name="settings_gps_only_title">GPS-Only Mode</string>
+    <string name="settings_gps_only_desc">Skip network location fallback and use hardware GNSS only.</string>
+    <string name="settings_coord_format_title">Coordinate Format</string>
+    <string name="settings_coord_format_desc">Display and copy format across Map and Waypoints.</string>
+    <string name="settings_about_title">About OffStack</string>
+    <string name="settings_about_version_format">Version %1$s (%2$d) • %3$s</string>
+    <string name="settings_about_posture">Offline-only • Backup disabled</string>
     <string name="settings_done">Done</string>
 
     <!-- Sensors QNH dialog -->
@@ -209,9 +242,9 @@
     <string name="map_saved_archives_format">Saved Archives (%1$d)</string>
     <string name="map_recorded_track_format">Recorded track: %1$d point(s)</string>
     <string name="map_coord_dialog_title">Go to Coordinates</string>
-    <string name="map_coord_dialog_hint">Enter Decimal (37.7749, -122.4194) or DMS (37° 46\' 29.6\" N, 122° 25\' 9.8\" W).</string>
-    <string name="map_coord_input_label">Latitude, Longitude</string>
-    <string name="map_coord_input_error">Invalid decimal or DMS coordinate pair</string>
+    <string name="map_coord_dialog_hint">Enter Decimal (37.7749, -122.4194), DMS, UTM (51P 289779E 1605870N), or MGRS (51PTS 89779 05870).</string>
+    <string name="map_coord_input_label">Coordinates (DD / DMS / UTM / MGRS)</string>
+    <string name="map_coord_input_error">Invalid DD, DMS, UTM, or MGRS coordinate</string>
     <string name="map_coord_label_hint">Waypoint label (optional)</string>
     <string name="map_coord_action_jump">Jump</string>
     <string name="map_coord_action_save_pin">Save Pin</string>

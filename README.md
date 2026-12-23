@@ -8,7 +8,7 @@ OffStack bundles offline mapping, peer-to-peer Wi-Fi Direct comms, hardware sens
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.06.01-4285F4?logo=jetpackcompose&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-Offline--First%20%2F%20Local--Only-1F2937)
-![Tests](https://img.shields.io/badge/Tests-116%20passing-22C55E)
+![Tests](https://img.shields.io/badge/Tests-128%20passing-22C55E)
 
 ---
 
@@ -29,9 +29,10 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 - **Zero-dependency MBTiles renderer** (`MbtilesTileReader`) reading local `.mbtiles` SQLite raster archives with pan/zoom and archive switching/deletion.
 - **Coordinate grid, GNSS lock & bearing line** to a selected target waypoint.
 - **True vs. Magnetic North correction** using Android's offline `GeomagneticField` WMM model, with live signed declination (`Δ +X.X° E/W`).
-- **Categorized waypoints** with custom colors, field notes, and manual coordinate entry (decimal degrees and DMS).
+- **Categorized waypoints** with custom colors, field notes, search, one-tap coordinate copy, and manual coordinate entry (**DD, DMS, UTM, and MGRS** via pure-Kotlin `MgrsUtmConverter`).
+- **Global coordinate format toggle** (`DD` / `DMS` / `UTM` / `MGRS`) persisted in DataStore, switchable from Settings or a tap-to-cycle pill on the Map HUD.
 - **GPX import/export** (`<wpt>` and `<trk>`) and live **elevation profile charts** + trip stats (distance, speed, duration, deadband-filtered elevation gain).
-- **Foreground logging service** (`FieldLoggingService`) with live point count and distance in the persistent notification.
+- **Foreground logging service** (`FieldLoggingService`) with live point count, distance, and optional **GPS-Only Mode** (skips `NETWORK_PROVIDER`).
 
 ### 2. Local P2P Comms (Wi-Fi Direct) & RF Scanner
 - **Direct TCP socket chat** over Wi-Fi Direct (host/client) with no router or internet required.
@@ -40,7 +41,8 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 - **Voice notes** — bounded Base64 WAV transfer (`<= 512 KB`), saved to disk and referenced via compact `VOICEREF:` records with inline playback.
 - **One-tap GPS Pin & SOS Alert broadcasts** — jump directly from incoming pin cards onto the Map.
 - **Exponential-backoff auto-reconnect** (up to 5 attempts, capped at 16s) plus a manual "Reconnect last host" shortcut.
-- **Permission-gated Wi-Fi RF scanner** inspecting nearby SSIDs, channels, and signal strength.
+- **Message search & plain-text export** (`CreateDocument("text/plain")`) with UTC timestamps and voice-note labels.
+- **Permission-gated Wi-Fi RF scanner** with `2.4 / 5 / 6 GHz` band filters, SSID/channel/BSSID search, and formula-injection-safe CSV export.
 
 ### 3. Sensors & Telemetry
 - Live **compass, barometer/QNH altimeter, accelerometer/vehicle level**, and ambient **light meter**.
@@ -54,8 +56,10 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 
 ### 5. Field Tools & Persistence
 - **Persistent offline Field Checklist & Gear Kit** (Room `v5`) with categories, progress indicator, starter kit loader, filtering, and reset.
-- **Dedicated SOS Beacon** with camera torch strobe and live GPS card.
-- **Morse Code encoder/flasher**, **tone generator**, **unit/coordinate converter**, and **local network diagnostics** (interface enumeration & gateway reachability probe).
+- **Dedicated SOS Beacon** with camera torch strobe, live GPS card (DD, DMS, and **MGRS**), pinned stop/activate control, and clipboard copy payload.
+- **Sensor Logbook** with summary stats (min/max/avg), sensor filter chips (`All`, `Elev`, `Temp`, `EMF`, `Lux`), date/reading search, CSV & plain-text UTC exports, and per-entry delete.
+- **Morse Code encoder/flasher**, **tone generator**, **unit/coordinate converter** (DD/DMS/UTM/MGRS), and **local network diagnostics** (interface enumeration & gateway reachability probe).
+- **Settings** with **GPS-Only Mode**, global coordinate format selector, and **About OffStack** build info card.
 - **Full-database JSON backup & restore** (plain or AES-256-GCM encrypted) via Android's document picker.
 
 ---
@@ -71,8 +75,8 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 | **Database** | Room `2.7.0` (schema v5 with exported JSON schemas & safe migrations `1→2→3→4→5`) |
 | **Preferences** | Jetpack DataStore Preferences `1.1.7` |
 | **Crypto** | AES-256-GCM + Android Keystore (`KeystoreSecretBox`, `P2pCryptoEngine`) |
-| **Testing** | JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, Compose UI Test |
-| **Build** | AGP `9.1.1`, KSP `2.3.14`, Gradle Kotlin DSL (`minSdk 24`, `targetSdk 37`) |
+| **Testing** | JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, Compose UI Test (128 tests) |
+| **Build** | AGP `9.1.1`, KSP `2.3.14`, Gradle Kotlin DSL (`minSdk 24`, `targetSdk 37`, R8 code & resource shrinking on release) |
 
 ---
 
@@ -115,7 +119,7 @@ app/
     │   │       ├── theme/       # Dynamic M3 color schemes, typography, shapes
     │   │       └── tools/       # Checklist, SOS beacon, backup/restore, diagnostics
     │   └── res/                 # Bundled fonts, adaptive launcher icon, strings, backup rules
-    └── test/java/com/example/   # 116 unit, migration, hardening & Compose Robolectric tests
+    └── test/java/com/example/   # 128 unit, migration, hardening & Compose Robolectric tests
 ```
 
 ---

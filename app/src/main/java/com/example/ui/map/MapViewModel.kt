@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.common.AppResult
 import com.example.core.data.preferences.OffStackPreferences
 import com.example.core.data.repository.FieldDataRepository
+import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.FieldWaypoint
 import com.example.core.domain.model.GnssFix
 import com.example.core.domain.model.GnssStatus
@@ -20,22 +21,20 @@ import com.example.core.domain.util.MagneticDeclinationHelper
 import com.example.core.domain.util.TrackStatsCalculator
 import com.example.core.hardware.LocationSource
 import com.example.core.hardware.MbtilesMetadata
-import com.example.core.hardware.MbtilesTileReader
 import com.example.core.hardware.SensorTelemetrySource
 import com.example.core.hardware.StorageInspector
 import com.example.core.service.FieldLoggingService
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -55,7 +54,7 @@ class MapViewModel(
 
     private val permissionTick = MutableStateFlow(0)
     private val localDialogState = MutableStateFlow(LocalMapState())
-    private var tileReader: MbtilesTileReader? = null
+    private val archiveController = MapArchiveController(storageInspector)
 
     private data class LocalMapState(
         val offlineMapInfo: OfflineMapInfo = OfflineMapInfo("", emptyList()),
@@ -74,9 +73,10 @@ class MapViewModel(
         val feedbackMessage: String? = null,
     )
 
-    private val locationFlow = permissionTick.flatMapLatest {
-        locationSource.observeLocation()
-    }
+    private val locationFlow = combine(
+        permissionTick,
+        preferences.preferencesFlow.map { it.gpsOnlyMode }.distinctUntilChanged(),
+    ) { _, gpsOnly -> gpsOnly }.flatMapLatest { gpsOnly -> locationSource.observeLocation(gpsOnly) }
 
     private val headingFlow = sensorSource?.observeTelemetry()?.map { it.azimuthDegrees }
         ?: MutableStateFlow(0f)
@@ -88,7 +88,7 @@ class MapViewModel(
         repository.observeTrackPoints(),
         preferences.preferencesFlow,
     ) { locPair, heading, waypoints, trackPoints, prefs ->
-        BaseMapData(locPair, heading, waypoints, trackPoints, prefs.useMetricUnits, prefs.useTrueNorth)
+        BaseMapData(locPair, heading, waypoints, trackPoints, prefs.useMetricUnits, prefs.useTrueNorth, prefs.coordinateFormat)
     }
 
     private data class BaseMapData(
@@ -98,6 +98,7 @@ class MapViewModel(
         val trackPoints: List<TrackPoint>,
         val useMetricUnits: Boolean,
         val useTrueNorth: Boolean,
+        val coordinateFormat: CoordinateFormat,
     )
 
     val uiState: StateFlow<MapUiState> = combine(
@@ -139,6 +140,7 @@ class MapViewModel(
             panCenterLon = local.panCenterLon,
             followGnss = local.followGnss,
             useMetricUnits = base.useMetricUnits,
+            coordinateFormat = base.coordinateFormat,
             showSetupDialog = local.showSetupDialog,
             showAddWaypointDialog = local.showAddWaypointDialog,
             showCoordEntryDialog = local.showCoordEntryDialog,
@@ -157,9 +159,7 @@ class MapViewModel(
     }
 
     /** Supplies a decoded MBTiles raster tile for the given XYZ coordinate if available. */
-    fun getTileBitmap(zoom: Int, x: Int, y: Int): Bitmap? {
-        return tileReader?.getTile(zoom, x, y)
-    }
+    fun getTileBitmap(zoom: Int, x: Int, y: Int): Bitmap? = archiveController.getTile(zoom, x, y)
 
     fun onLocationPermissionResult() {
         permissionTick.update { it + 1 }
@@ -167,15 +167,11 @@ class MapViewModel(
 
     fun refreshOfflineMapInfo(autoLoadFirstArchive: Boolean = false) {
         viewModelScope.launch {
-            val info = storageInspector.inspectOfflineMaps()
+            val info = archiveController.inspect()
             localDialogState.update { it.copy(offlineMapInfo = info) }
 
-            if (autoLoadFirstArchive && tileReader == null) {
-                val firstMbtiles = info.archiveFiles.firstOrNull {
-                    it.endsWith(".mbtiles", ignoreCase = true) || it.endsWith(".sqlite", ignoreCase = true)
-                }
-                if (firstMbtiles != null) {
-                    val file = File(info.directoryPath, firstMbtiles)
+            if (autoLoadFirstArchive && !archiveController.hasOpenReader()) {
+                archiveController.findFirstMbtiles(info)?.let { file ->
                     openMbtilesArchive(file, silentIfMissing = true)
                 }
             }
@@ -185,12 +181,9 @@ class MapViewModel(
     /** Opens an `.mbtiles` or `.sqlite` archive from disk and centers the camera on it. */
     fun openMbtilesArchive(file: File, silentIfMissing: Boolean = false) {
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { MbtilesTileReader.open(file) }
-            when (result) {
+            when (val result = archiveController.openArchive(file)) {
                 is AppResult.Success -> {
-                    tileReader?.close()
-                    tileReader = result.data
-                    val meta = result.data.metadata
+                    val meta = result.data
                     localDialogState.update { state ->
                         state.copy(
                             activeMbtiles = meta,
@@ -216,8 +209,7 @@ class MapViewModel(
 
     /** Unloads the active MBTiles archive and returns to the vector tactical grid. */
     fun closeActiveMbtiles() {
-        tileReader?.close()
-        tileReader = null
+        archiveController.close()
         localDialogState.update {
             it.copy(
                 activeMbtiles = null,
@@ -229,13 +221,13 @@ class MapViewModel(
     /** Removes a saved offline map archive from app storage and refreshes the manager list. */
     fun deleteMbtilesArchive(entry: MapArchiveEntry) {
         viewModelScope.launch {
-            val activePath = localDialogState.value.activeMbtiles?.filePath
-            if (activePath == entry.filePath) {
-                tileReader?.close()
-                tileReader = null
+            val (closedActive, deleted) = archiveController.deleteArchive(
+                entry = entry,
+                activePath = localDialogState.value.activeMbtiles?.filePath,
+            )
+            if (closedActive) {
                 localDialogState.update { it.copy(activeMbtiles = null) }
             }
-            val deleted = storageInspector.deleteOfflineMapArchive(entry.fileName)
             refreshOfflineMapInfo(autoLoadFirstArchive = false)
             localDialogState.update {
                 it.copy(
@@ -486,13 +478,17 @@ class MapViewModel(
         }
     }
 
+    fun cycleCoordinateFormat() {
+        val next = uiState.value.coordinateFormat.next()
+        viewModelScope.launch { preferences.setCoordinateFormat(next) }
+    }
+
     fun consumeFeedback() {
         localDialogState.update { it.copy(feedbackMessage = null) }
     }
 
     override fun onCleared() {
-        tileReader?.close()
-        tileReader = null
+        archiveController.close()
         super.onCleared()
     }
 }

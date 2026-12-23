@@ -252,6 +252,12 @@ class ToolsViewModel(
         }
     }
 
+    fun deleteSensorLog(id: Long) {
+        viewModelScope.launch {
+            repository.deleteSensorLog(id)
+        }
+    }
+
     fun clearSensorLogs() {
         viewModelScope.launch {
             repository.clearSensorLogs()
@@ -261,6 +267,14 @@ class ToolsViewModel(
     /** Serializes current sensor logbook snapshots into RFC 4180 CSV text. */
     fun buildSensorLogsCsv(): String {
         return FieldExportCodec.sensorLogsToCsv(uiState.value.sensorLogs)
+    }
+
+    /** Serializes current sensor logbook snapshots into a readable plain-text UTC log with summary stats. */
+    fun buildSensorLogsText(): String {
+        return FieldExportCodec.sensorLogsToText(
+            logs = uiState.value.sensorLogs,
+            metricUnits = uiState.value.preferences.useMetricUnits,
+        )
     }
 
     /** Exports the entire local database as plaintext JSON or an AES-256-GCM encrypted archive. */

@@ -1,6 +1,8 @@
 package com.example.core.domain.util
 
+import com.example.core.domain.model.DispatchMessage
 import com.example.core.domain.model.FieldWaypoint
+import com.example.core.domain.model.RfSignal
 import com.example.core.domain.model.SensorLogEntry
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -186,6 +188,134 @@ object FieldExportCodec {
         }
 
         builder.appendLine("</gpx>")
+        return builder.toString()
+    }
+
+    /** Serializes local P2P dispatch messages to a readable plain-text UTC log. */
+    fun dispatchMessagesToText(messages: List<DispatchMessage>): String {
+        val isoFormatter = utcIsoFormatter()
+        val builder = StringBuilder()
+        builder.appendLine("OffStack Dispatch Log (${messages.size} message(s))")
+        builder.appendLine("=============================================")
+
+        messages.forEach { msg ->
+            val stamp = isoFormatter.format(Date(msg.timestampMillis))
+            val direction = if (msg.isSelf) "OUT" else "IN"
+            val readableBody = if (msg.body.startsWith("VOICEREF:")) {
+                "[Voice Note]"
+            } else {
+                msg.body
+            }
+            builder.appendLine("[$stamp] [$direction | ${msg.transport} | ${msg.deliveryStatus}] ${msg.sender}: $readableBody")
+        }
+
+        return builder.toString()
+    }
+
+    /** Serializes captured RF scan signals to formula-injection-safe RFC 4180 CSV. */
+    fun rfSignalsToCsv(signals: List<RfSignal>): String {
+        val builder = StringBuilder()
+        builder.appendLine("id,ssid,radio_type,band,channel,frequency_mhz,rssi_dbm,strength_percent,secured")
+
+        signals.forEach { sig ->
+            builder.append(escapeCsvField(sig.id)).append(',')
+            builder.append(escapeCsvField(sig.ssid)).append(',')
+            builder.append(sig.radioType.name).append(',')
+            builder.append(escapeCsvField(sig.band.label)).append(',')
+            builder.append(escapeCsvField(sig.channelLabel)).append(',')
+            builder.append(sig.frequencyMhz).append(',')
+            builder.append(sig.rssiDbm).append(',')
+            builder.append(sig.strengthPercent).append(',')
+            builder.append(sig.isSecured)
+            builder.appendLine()
+        }
+
+        return builder.toString()
+    }
+
+    /** Computed min/max/avg summary for a single numeric sensor series. */
+    data class MetricRange(val min: Float, val max: Float, val avg: Float)
+
+    /** Aggregate telemetry summary across a list of sensor snapshots. */
+    data class SensorLogSummary(
+        val count: Int,
+        val elevationMeters: MetricRange?,
+        val temperatureCelsius: MetricRange?,
+        val emfUt: MetricRange?,
+        val illuminanceLux: MetricRange?,
+    )
+
+    /** Computes finite min/max/average ranges across persisted sensor log entries. */
+    fun computeSensorLogSummary(logs: List<SensorLogEntry>): SensorLogSummary {
+        fun rangeOf(values: List<Float>): MetricRange? {
+            val finite = values.filter { it.isFinite() }
+            if (finite.isEmpty()) return null
+            return MetricRange(
+                min = finite.minOrNull() ?: 0f,
+                max = finite.maxOrNull() ?: 0f,
+                avg = finite.average().toFloat(),
+            )
+        }
+        return SensorLogSummary(
+            count = logs.size,
+            elevationMeters = rangeOf(logs.mapNotNull { it.elevationMeters }),
+            temperatureCelsius = rangeOf(logs.mapNotNull { it.temperatureCelsius }),
+            emfUt = rangeOf(logs.mapNotNull { it.magneticFieldUt }),
+            illuminanceLux = rangeOf(logs.mapNotNull { it.illuminanceLux }),
+        )
+    }
+
+    /** Serializes persisted sensor telemetry snapshots to a readable plain-text UTC log. */
+    fun sensorLogsToText(logs: List<SensorLogEntry>, metricUnits: Boolean = true): String {
+        val isoFormatter = utcIsoFormatter()
+        val summary = computeSensorLogSummary(logs)
+        val builder = StringBuilder()
+        builder.appendLine("OffStack Sensor Logbook (${logs.size} entry/entries)")
+        builder.appendLine("=============================================")
+
+        summary.elevationMeters?.let { r ->
+            val unit = if (metricUnits) "m" else "ft"
+            val f = if (metricUnits) 1f else 3.28084f
+            builder.appendLine(String.format(Locale.US, "Elevation: min %.1f %s | avg %.1f %s | max %.1f %s", r.min * f, unit, r.avg * f, unit, r.max * f, unit))
+        }
+        summary.temperatureCelsius?.let { r ->
+            val unit = if (metricUnits) "°C" else "°F"
+            fun conv(c: Float) = if (metricUnits) c else c * 9f / 5f + 32f
+            builder.appendLine(String.format(Locale.US, "Temp:      min %.1f %s | avg %.1f %s | max %.1f %s", conv(r.min), unit, conv(r.avg), unit, conv(r.max), unit))
+        }
+        summary.emfUt?.let { r ->
+            builder.appendLine(String.format(Locale.US, "EMF:       min %.1f uT | avg %.1f uT | max %.1f uT", r.min, r.avg, r.max))
+        }
+        summary.illuminanceLux?.let { r ->
+            builder.appendLine(String.format(Locale.US, "Light:     min %.0f lx | avg %.0f lx | max %.0f lx", r.min, r.avg, r.max))
+        }
+        if (logs.isNotEmpty()) builder.appendLine("---------------------------------------------")
+
+        logs.forEach { entry ->
+            val stamp = isoFormatter.format(Date(entry.timestampMillis))
+            val elev = entry.elevationMeters?.let {
+                if (metricUnits) String.format(Locale.US, "%.1f m", it) else String.format(Locale.US, "%.1f ft", it * 3.28084f)
+            } ?: "N/A"
+            val temp = entry.temperatureCelsius?.let {
+                if (metricUnits) String.format(Locale.US, "%.1f °C", it) else String.format(Locale.US, "%.1f °F", it * 9f / 5f + 32f)
+            } ?: "N/A"
+            val emf = entry.magneticFieldUt?.let { String.format(Locale.US, "%.1f uT", it) } ?: "N/A"
+            val lux = entry.illuminanceLux?.let { String.format(Locale.US, "%.0f lx", it) } ?: "N/A"
+            builder.appendLine(
+                String.format(
+                    Locale.US,
+                    "[%s] Elev %s | Temp %s | EMF %s | Lux %s | P %.1f° R %.1f°",
+                    stamp,
+                    elev,
+                    temp,
+                    emf,
+                    lux,
+                    entry.pitchDegrees,
+                    entry.rollDegrees,
+                ),
+            )
+        }
+
         return builder.toString()
     }
 

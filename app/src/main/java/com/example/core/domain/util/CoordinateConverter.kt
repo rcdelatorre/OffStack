@@ -150,8 +150,9 @@ object CoordinateConverter {
     )
 
     /**
-     * Parses a user-entered coordinate pair in either decimal degrees
-     * (`37.7749, -122.4194`) or DMS (`37° 46' 29.6" N, 122° 25' 9.8" W`).
+     * Parses a user-entered coordinate pair in decimal degrees
+     * (`37.7749, -122.4194`), DMS (`37° 46' 29.6" N, 122° 25' 9.8" W`),
+     * UTM (`51P 289779E 1605870N`), or MGRS (`51PTS 89779 05870`).
      * Returns `null` when malformed or outside WGS84 bounds.
      */
     fun parseCoordinatePair(raw: String): Pair<Double, Double>? {
@@ -171,6 +172,9 @@ object CoordinateConverter {
             }
             return if (lat in -90.0..90.0 && lon in -180.0..180.0) lat to lon else null
         }
+
+        MgrsUtmConverter.mgrsToLatLon(text)?.let { return it }
+        MgrsUtmConverter.parseUtm(text)?.let { return it }
 
         val cleaned = text.replace(",", " ").trim()
         val tokens = cleaned.split(Regex("\\s+")).filter { it.isNotEmpty() }

@@ -23,11 +23,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -104,7 +108,13 @@ class FieldLoggingService : Service() {
             var sessionPoints = 0
             var sessionDistanceMeters = 0.0
 
-            container.locationSource.observeLocation().collect { (_, fix) ->
+            @OptIn(ExperimentalCoroutinesApi::class)
+            val locationUpdates = container.preferences.preferencesFlow
+                .map { it.gpsOnlyMode }
+                .distinctUntilChanged()
+                .flatMapLatest { gpsOnly -> container.locationSource.observeLocation(gpsOnly) }
+
+            locationUpdates.collect { (_, fix) ->
                 if (fix == null) return@collect
                 val now = System.currentTimeMillis()
                 if (now - lastRecordedMillis < TRACK_SAMPLE_INTERVAL_MS) return@collect

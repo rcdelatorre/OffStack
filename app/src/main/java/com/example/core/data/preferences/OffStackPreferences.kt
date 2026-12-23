@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.domain.model.AppPreferences
+import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.ThemeContrastMode
 import com.example.core.domain.util.LocalHostValidator
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,8 @@ class OffStackPreferences(
         val USE_TRUE_NORTH = booleanPreferencesKey("use_true_north")
         val AUTO_RECONNECT_P2P = booleanPreferencesKey("auto_reconnect_p2p")
         val LAST_P2P_HOST = stringPreferencesKey("last_p2p_host")
+        val GPS_ONLY_MODE = booleanPreferencesKey("gps_only_mode")
+        val COORDINATE_FORMAT = stringPreferencesKey("coordinate_format")
     }
 
     /** Continuously emits validated [AppPreferences], falling back cleanly on I/O errors. */
@@ -74,6 +77,8 @@ class OffStackPreferences(
                 useTrueNorth = prefs[Keys.USE_TRUE_NORTH] ?: false,
                 autoReconnectP2p = prefs[Keys.AUTO_RECONNECT_P2P] ?: true,
                 lastP2pHost = prefs[Keys.LAST_P2P_HOST].orEmpty(),
+                gpsOnlyMode = prefs[Keys.GPS_ONLY_MODE] ?: false,
+                coordinateFormat = CoordinateFormat.fromStorage(prefs[Keys.COORDINATE_FORMAT]),
             )
         }
 
@@ -142,6 +147,18 @@ class OffStackPreferences(
         if (clean.isNotEmpty() && !LocalHostValidator.isAllowedLocalHost(clean)) return
         dataStore.edit {
             it[Keys.LAST_P2P_HOST] = clean
+        }
+    }
+
+    suspend fun setGpsOnlyMode(enabled: Boolean) {
+        dataStore.edit {
+            it[Keys.GPS_ONLY_MODE] = enabled
+        }
+    }
+
+    suspend fun setCoordinateFormat(format: CoordinateFormat) {
+        dataStore.edit {
+            it[Keys.COORDINATE_FORMAT] = format.name
         }
     }
 

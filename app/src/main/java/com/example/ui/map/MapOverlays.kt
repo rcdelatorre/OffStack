@@ -56,6 +56,7 @@ internal fun MapTopHud(
     onOpenTripStats: () -> Unit,
     onCopyCoords: (String) -> Unit,
     onToggleTrueNorth: () -> Unit = {},
+    onCycleCoordinateFormat: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -241,6 +242,11 @@ internal fun MapTopHud(
         }
 
         if (uiState.currentFix != null) {
+            val formattedCoords = TelemetryFormatters.formatCoordinates(
+                uiState.currentFix.latitude,
+                uiState.currentFix.longitude,
+                uiState.coordinateFormat,
+            )
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
@@ -248,18 +254,16 @@ internal fun MapTopHud(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = TelemetryFormatters.formatCoordPair(
-                                uiState.currentFix.latitude,
-                                uiState.currentFix.longitude,
-                            ),
+                            text = formattedCoords,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
                         Text(
                             text = "z${String.format(Locale.US, "%.1f", uiState.zoomLevel)}" +
@@ -269,16 +273,22 @@ internal fun MapTopHud(
                             maxLines = 1,
                         )
                     }
-                    IconButton(
-                        onClick = {
-                            onCopyCoords(
-                                TelemetryFormatters.formatCoordPair(
-                                    uiState.currentFix.latitude,
-                                    uiState.currentFix.longitude,
-                                ),
-                            )
-                        },
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        onClick = onCycleCoordinateFormat,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag(TestTags.MAP_COORD_FORMAT_CHIP),
                     ) {
+                        Text(
+                            text = uiState.coordinateFormat.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                    IconButton(onClick = { onCopyCoords(formattedCoords) }) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
                             contentDescription = stringResource(R.string.action_copy),

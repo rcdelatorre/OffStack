@@ -76,7 +76,9 @@ fun ToolsScreen(
     onTransmitMorse: (String, Boolean, Boolean) -> Unit,
     onStopMorse: () -> Unit,
     onClearLogs: () -> Unit,
+    onDeleteLog: (Long) -> Unit = {},
     onBuildLogsCsv: () -> String,
+    onBuildLogsText: () -> String = { "" },
     onRefreshNetworkDiag: () -> Unit,
     onShowMessage: (String) -> Unit,
     currentFix: GnssFix? = null,
@@ -95,6 +97,8 @@ fun ToolsScreen(
     val scope = rememberCoroutineScope()
     val csvSavedMsg = stringResource(R.string.logbook_export_saved)
     val csvFailedMsg = stringResource(R.string.logbook_export_failed)
+    val txtSavedMsg = stringResource(R.string.logbook_export_txt_saved)
+    val txtFailedMsg = stringResource(R.string.logbook_export_txt_failed)
     val backupExportedPlainMsg = stringResource(R.string.tools_backup_exported_plain)
     val backupExportedEncryptedMsg = stringResource(R.string.tools_backup_exported_encrypted)
     val backupWriteFailedMsg = stringResource(R.string.tools_backup_write_failed)
@@ -121,6 +125,25 @@ fun ToolsScreen(
                 }.getOrDefault(false)
             }
             onShowMessage(if (ok) csvSavedMsg else csvFailedMsg)
+        }
+    }
+
+    val exportTxtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val txtContent = onBuildLogsText()
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(txtContent.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                        true
+                    } ?: false
+                }.getOrDefault(false)
+            }
+            onShowMessage(if (ok) txtSavedMsg else txtFailedMsg)
         }
     }
 
@@ -364,6 +387,11 @@ fun ToolsScreen(
                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                 exportCsvLauncher.launch("offstack_sensor_logs_$stamp.csv")
             },
+            onExportText = {
+                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
+                exportTxtLauncher.launch("offstack_sensor_logs_$stamp.txt")
+            },
+            onDeleteEntry = onDeleteLog,
             onClearAll = onClearLogs,
             onDismiss = onCloseDialog,
         )

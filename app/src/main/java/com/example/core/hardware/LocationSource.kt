@@ -31,30 +31,37 @@ class LocationSource(private val context: Context) {
         return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
     }
 
-    /** Returns true if at least one hardware or passive location provider is enabled. */
-    fun isProviderEnabled(): Boolean {
+    /** Returns true if an allowed hardware location provider is enabled. */
+    fun isProviderEnabled(gpsOnly: Boolean = false): Boolean {
         val gps = runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+        if (gpsOnly) return gps
         val network = runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
         return gps || network
     }
 
     /** Emits paired status and optional [GnssFix] snapshots while collected. */
     @SuppressLint("MissingPermission")
-    fun observeLocation(): Flow<Pair<GnssStatus, GnssFix?>> = callbackFlow {
+    fun observeLocation(gpsOnly: Boolean = false): Flow<Pair<GnssStatus, GnssFix?>> = callbackFlow {
         if (!hasLocationPermission()) {
             trySend(GnssStatus.NO_PERMISSION to null)
             awaitClose {}
             return@callbackFlow
         }
 
-        if (!isProviderEnabled()) {
+        if (!isProviderEnabled(gpsOnly)) {
             trySend(GnssStatus.PROVIDER_DISABLED to null)
         } else {
             trySend(GnssStatus.SEARCHING to null)
         }
 
+        val allowedProviders = if (gpsOnly) {
+            listOf(LocationManager.GPS_PROVIDER)
+        } else {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        }
+
         // Seed with the most recent cached fix if available so coordinates appear immediately.
-        val lastKnown = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        val lastKnown = allowedProviders
             .mapNotNull { provider ->
                 runCatching { locationManager.getLastKnownLocation(provider) }.getOrNull()
             }
@@ -74,7 +81,7 @@ class LocationSource(private val context: Context) {
             }
 
             override fun onProviderDisabled(provider: String) {
-                if (!isProviderEnabled()) {
+                if (!isProviderEnabled(gpsOnly)) {
                     trySend(GnssStatus.PROVIDER_DISABLED to null)
                 }
             }
@@ -85,13 +92,8 @@ class LocationSource(private val context: Context) {
             }
         }
 
-        val providers = buildList {
-            if (runCatching { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
-                add(LocationManager.GPS_PROVIDER)
-            }
-            if (runCatching { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)) {
-                add(LocationManager.NETWORK_PROVIDER)
-            }
+        val providers = allowedProviders.filter { provider ->
+            runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
         }
 
         providers.forEach { provider ->

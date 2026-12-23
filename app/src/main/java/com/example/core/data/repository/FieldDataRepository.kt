@@ -72,6 +72,10 @@ class FieldDataRepository(
         database.sensorLogDao().insert(entry.toEntity())
     }
 
+    suspend fun deleteSensorLog(id: Long): AppResult<Unit> = runIoCatching("Unable to delete sensor log") {
+        database.sensorLogDao().deleteById(id)
+    }
+
     suspend fun clearSensorLogs(): AppResult<Unit> = runIoCatching("Unable to clear sensor logs") {
         database.sensorLogDao().clearAll()
     }

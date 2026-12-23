@@ -1,5 +1,8 @@
 package com.example.core.common
 
+import com.example.core.domain.model.CoordinateFormat
+import com.example.core.domain.util.CoordinateConverter
+import com.example.core.domain.util.MgrsUtmConverter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,5 +109,19 @@ object TelemetryFormatters {
             abs(longitude),
             lonDir,
         )
+    }
+
+    /** Formats coordinates in the chosen [CoordinateFormat], falling back to DD outside UTM/MGRS polar bounds. */
+    fun formatCoordinates(
+        latitude: Double,
+        longitude: Double,
+        format: CoordinateFormat,
+    ): String = when (format) {
+        CoordinateFormat.DD -> formatCoordPair(latitude, longitude)
+        CoordinateFormat.DMS -> "${CoordinateConverter.decimalToDms(latitude, true)}, ${CoordinateConverter.decimalToDms(longitude, false)}"
+        CoordinateFormat.UTM -> MgrsUtmConverter.latLonToUtm(latitude, longitude)?.format()
+            ?: formatCoordPair(latitude, longitude)
+        CoordinateFormat.MGRS -> MgrsUtmConverter.latLonToMgrs(latitude, longitude)
+            ?: formatCoordPair(latitude, longitude)
     }
 }

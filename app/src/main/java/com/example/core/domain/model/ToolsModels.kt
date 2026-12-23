@@ -7,6 +7,21 @@ enum class ThemeContrastMode(val displayName: String) {
     DYNAMIC("Dynamic"),
 }
 
+/** Preferred global coordinate display format persisted via Jetpack DataStore. */
+enum class CoordinateFormat(val label: String) {
+    DD("DD"),
+    DMS("DMS"),
+    UTM("UTM"),
+    MGRS("MGRS");
+
+    fun next(): CoordinateFormat = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromStorage(raw: String?): CoordinateFormat =
+            entries.firstOrNull { it.name == raw } ?: DD
+    }
+}
+
 /** Persisted user preferences for OffStack. */
 data class AppPreferences(
     val themeContrast: ThemeContrastMode = ThemeContrastMode.OBSIDIAN,
@@ -20,6 +35,8 @@ data class AppPreferences(
     val useTrueNorth: Boolean = false,
     val autoReconnectP2p: Boolean = true,
     val lastP2pHost: String = "",
+    val gpsOnlyMode: Boolean = false,
+    val coordinateFormat: CoordinateFormat = CoordinateFormat.DD,
 )
 
 /** Gear & safety checklist categories stored persistently in Room. */

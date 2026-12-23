@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.data.preferences.OffStackPreferences
 import com.example.core.data.repository.FieldDataRepository
 import com.example.core.domain.model.AppPreferences
+import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.HardwareSensorInfo
 import com.example.core.domain.model.StorageSummary
 import com.example.core.domain.model.ThemeContrastMode
@@ -82,6 +83,14 @@ class SettingsViewModel(
 
     fun setThemeContrast(mode: ThemeContrastMode) {
         viewModelScope.launch { preferences.setThemeContrast(mode) }
+    }
+
+    fun setGpsOnlyMode(enabled: Boolean) {
+        viewModelScope.launch { preferences.setGpsOnlyMode(enabled) }
+    }
+
+    fun setCoordinateFormat(format: CoordinateFormat) {
+        viewModelScope.launch { preferences.setCoordinateFormat(format) }
     }
 
     fun clearLogs() {

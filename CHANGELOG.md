@@ -4,16 +4,30 @@ All notable changes to **OffStack** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). GitHub Releases use the exact tag format `vX.Y.Z` and automatically pull release notes from the matching section below.
 
-## [1.0.1] - Unreleased
+## [1.0.1] - 2026-12-23
 
 ### Added
+- Pure-Kotlin WGS84 **UTM & MGRS coordinate converter** (`MgrsUtmConverter`) with Norway (`32V`) and Svalbard (`31X`/`33X`/`35X`/`37X`) exceptions, polar bounds validation, and compact/spaced parsing.
+- **UTM & MGRS support** in the Offline Converter dialog and the Map **Go to Coordinates** dialog (accepts DD, DMS, UTM, and MGRS).
+- **Global Coordinate Format setting** (`DD` / `DMS` / `UTM` / `MGRS`) persisted via DataStore, switchable from both Settings and a tap-to-cycle pill on the Map HUD (applied across Map HUD and Waypoints sheet).
+- **MGRS on SOS Beacon card** — displayed prominently alongside decimal degrees and DMS, and included in the copied SOS clipboard message.
+- **Waypoint search & quick copy** in the Waypoints sheet (filter by label, note, or category, plus one-tap copy in the active coordinate format).
+- **Comms message search & plain-text export** (`CreateDocument("text/plain")`, readable UTC timestamps, voice-note labels).
+- **GPS-Only Mode** toggle in Settings (`gpsOnlyMode` DataStore preference, default off for GPS + network fallback) wired into Map, Sensors, and `FieldLoggingService` so `NETWORK_PROVIDER` is skipped when enabled.
+- **About OffStack** build info card in Settings showing version name, version code, build type, and offline/backup posture.
+- **RF Scanner filtering & CSV export** — frequency band chips (`All`, `2.4 GHz`, `5 GHz`, `6 GHz`), SSID/channel/BSSID search bar, band badge on signal cards, and formula-injection-safe CSV export (`CreateDocument("text/csv")`).
+- **Sensor Logbook stats, filter, TXT export & delete** — summary card (count plus min/max/avg ranges), sensor filter chips (`All`, `Elev`, `Temp`, `EMF`, `Lux`), date/reading search, readable plain-text UTC log export (`CreateDocument("text/plain")`) alongside CSV, and per-entry delete button (Room schema remains at `v5`).
 - Automated release notes extracted from `CHANGELOG.md` on `v*` tag pushes.
 
 ### Changed
 - Bumped app version to `1.0.1` (`versionCode 2`).
+- Enabled **R8 code and resource shrinking** (`isMinifyEnabled = true`, `isShrinkResources = true`) for release builds with minimal Room/annotation keep rules in `proguard-rules.pro`.
+- Made Settings bottom sheet vertically scrollable for compact viewports.
+- Modularized `CommsMeshPanel` (extracted `CommsMeshComponents.kt`) and `MapViewModel` (extracted `MapArchiveController.kt`) so all source files stay under 500 lines.
+- Migrated `V101FeaturesTest` to `androidx.compose.ui.test.junit4.v2.createComposeRule` and expanded the suite to 128 passing tests with zero warnings.
 
 ### Fixed
-- _None yet._
+- Pinned the **STOP / ACTIVATE** button at the bottom of the Emergency SOS Beacon screen (with scrollable position card/toggles above) so it remains reachable on compact viewports and large font scales.
 
 ---
 

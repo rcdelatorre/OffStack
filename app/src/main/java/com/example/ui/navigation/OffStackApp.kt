@@ -255,6 +255,7 @@ fun OffStackApp(
                                     onShowMessage = showSnackbar,
                                     onConsumeFeedback = mapViewModel::consumeFeedback,
                                     onToggleTrueNorth = mapViewModel::toggleTrueNorth,
+                                    onCycleCoordinateFormat = mapViewModel::cycleCoordinateFormat,
                                 )
 
                                 OffStackDestination.AUDIO -> AudioScreen(
@@ -286,7 +287,9 @@ fun OffStackApp(
                                     onTransmitMorse = toolsViewModel::transmitMorse,
                                     onStopMorse = toolsViewModel::stopMorseTransmission,
                                     onClearLogs = toolsViewModel::clearSensorLogs,
+                                    onDeleteLog = toolsViewModel::deleteSensorLog,
                                     onBuildLogsCsv = toolsViewModel::buildSensorLogsCsv,
+                                    onBuildLogsText = toolsViewModel::buildSensorLogsText,
                                     onRefreshNetworkDiag = toolsViewModel::runNetworkCheck,
                                     onShowMessage = showSnackbar,
                                     currentFix = mapState.currentFix,
@@ -310,6 +313,8 @@ fun OffStackApp(
                     uiState = settingsState,
                     onRefreshDiagnostics = settingsViewModel::refreshDiagnostics,
                     onSelectContrast = settingsViewModel::setThemeContrast,
+                    onToggleGpsOnly = settingsViewModel::setGpsOnlyMode,
+                    onSelectCoordinateFormat = settingsViewModel::setCoordinateFormat,
                     onClearLogs = settingsViewModel::clearLogs,
                     onSetHardwareDialogVisible = settingsViewModel::setHardwareDialogVisible,
                     onDismiss = { isSettingsOpen = false },

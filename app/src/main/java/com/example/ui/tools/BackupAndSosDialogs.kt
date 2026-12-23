@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import com.example.core.domain.util.MgrsUtmConverter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -254,10 +255,18 @@ fun SosBeaconDialog(
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = if (isActive) Icons.Rounded.Sos else Icons.Rounded.Warning,
                         contentDescription = null,
@@ -286,8 +295,8 @@ fun SosBeaconDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = stringResource(
@@ -299,11 +308,19 @@ fun SosBeaconDialog(
                         if (currentFix != null) {
                             val decText = TelemetryFormatters.formatCoordPair(currentFix.latitude, currentFix.longitude)
                             val dmsText = "${CoordinateConverter.decimalToDms(currentFix.latitude, true)}  ${CoordinateConverter.decimalToDms(currentFix.longitude, false)}"
+                            val mgrsText = MgrsUtmConverter.latLonToMgrs(currentFix.latitude, currentFix.longitude)
                             Text(
                                 text = decText,
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            if (mgrsText != null) {
+                                Text(
+                                    text = "MGRS: $mgrsText",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = telemetry.signalGood,
+                                )
+                            }
                             Text(
                                 text = dmsText,
                                 style = MaterialTheme.typography.bodySmall,
@@ -318,7 +335,13 @@ fun SosBeaconDialog(
                             FilledTonalButton(
                                 onClick = {
                                     scope.launch {
-                                        val payload = "SOS Position: $decText ($dmsText)"
+                                        val payload = buildString {
+                                            append("SOS Position: ").append(decText)
+                                            if (mgrsText != null) {
+                                                append(" | MGRS: ").append(mgrsText)
+                                            }
+                                            append(" | DMS: ").append(dmsText)
+                                        }
                                         clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("SOS", payload)))
                                         onCopyMessage(copiedSosMsg)
                                     }
@@ -355,6 +378,8 @@ fun SosBeaconDialog(
                             BeaconToggle(stringResource(R.string.sos_toggle_tone), useTone) { useTone = it }
                         }
                     }
+                }
+
                 }
 
                 Column(

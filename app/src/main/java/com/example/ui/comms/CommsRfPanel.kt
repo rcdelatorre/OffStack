@@ -4,21 +4,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Clear
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
@@ -27,6 +34,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,56 +57,137 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.common.TestTags
+import com.example.core.domain.model.RfBand
 import com.example.core.domain.model.RfSignal
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.SquishCard
 import com.example.ui.theme.telemetryColors
 
-/** Permission-gated Wi-Fi RF scanner list and empty/permission states. */
+/** Permission-gated Wi-Fi RF scanner list with band filter, search, and CSV export. */
 @Composable
 internal fun RfScannerPanel(
     uiState: CommsUiState,
     onRequestPermission: () -> Unit,
     onScan: () -> Unit,
+    onExportCsv: (List<RfSignal>) -> Unit = {},
 ) {
+    var selectedBand by remember { mutableStateOf(RfBand.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredSignals = remember(uiState.rfSignals, selectedBand, searchQuery) {
+        val needle = searchQuery.trim()
+        uiState.rfSignals.filter { sig ->
+            val bandMatches = selectedBand == RfBand.ALL || sig.band == selectedBand
+            val queryMatches = needle.isEmpty() ||
+                sig.ssid.contains(needle, ignoreCase = true) ||
+                sig.channelLabel.contains(needle, ignoreCase = true) ||
+                sig.id.contains(needle, ignoreCase = true)
+            bandMatches && queryMatches
+        }
+    }
+
+    val bandOptions = remember { listOf(RfBand.ALL, RfBand.GHZ_2_4, RfBand.GHZ_5, RfBand.GHZ_6) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = if (!uiState.isWifiEnabled && uiState.hasRfPermission) {
-                    stringResource(R.string.comms_rf_wifi_disabled)
-                } else {
-                    "${uiState.rfSignals.size} signal(s) detected"
+                text = when {
+                    !uiState.isWifiEnabled && uiState.hasRfPermission ->
+                        stringResource(R.string.comms_rf_wifi_disabled)
+                    selectedBand != RfBand.ALL || searchQuery.isNotBlank() ->
+                        stringResource(R.string.comms_rf_count_format, filteredSignals.size, uiState.rfSignals.size)
+                    else -> "${uiState.rfSignals.size} signal(s) detected"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
 
-            FilledTonalButton(
-                onClick = {
-                    if (uiState.hasRfPermission) onScan() else onRequestPermission()
-                },
-                modifier = Modifier
-                    .height(48.dp)
-                    .testTag(TestTags.COMMS_RF_SCAN_BUTTON),
-                shape = CircleShape,
-                colors = ButtonDefaults.filledTonalButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.comms_rf_action_scan))
+                if (filteredSignals.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onExportCsv(filteredSignals) },
+                        modifier = Modifier.testTag(TestTags.COMMS_RF_EXPORT_CSV_BUTTON),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileDownload,
+                            contentDescription = stringResource(R.string.comms_rf_export_csv),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        if (uiState.hasRfPermission) onScan() else onRequestPermission()
+                    },
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag(TestTags.COMMS_RF_SCAN_BUTTON),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.comms_rf_action_scan))
+                }
+            }
+        }
+
+        if (uiState.hasRfPermission && uiState.rfSignals.isNotEmpty()) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text(stringResource(R.string.comms_rf_search_hint)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Rounded.Clear, contentDescription = stringResource(R.string.action_cancel))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .testTag(TestTags.COMMS_RF_SEARCH_INPUT),
+            )
+
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                contentPadding = PaddingValues(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(bandOptions, key = { it.name }) { band ->
+                    FilterChip(
+                        selected = selectedBand == band,
+                        onClick = { selectedBand = band },
+                        label = { Text(band.label) },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag(TestTags.COMMS_RF_BAND_PREFIX + band.name.lowercase()),
+                    )
+                }
             }
         }
 
@@ -118,12 +207,25 @@ internal fun RfScannerPanel(
                 actionLabel = stringResource(R.string.comms_rf_action_scan),
                 onAction = onScan,
             )
+        } else if (filteredSignals.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.comms_rf_no_match),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(uiState.rfSignals, key = { it.id }) { signal ->
+                items(filteredSignals, key = { it.id }) { signal ->
                     RfSignalCard(signal = signal)
                 }
             }
@@ -138,6 +240,7 @@ private fun RfSignalCard(signal: RfSignal) {
         signal.strengthPercent >= 35 -> MaterialTheme.telemetryColors.illuminance
         else -> MaterialTheme.telemetryColors.thermalAlert
     }
+    val bandSuffix = if (signal.band != RfBand.OTHER) " • ${signal.band.label}" else ""
 
     SquishCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(
@@ -169,7 +272,7 @@ private fun RfSignalCard(signal: RfSignal) {
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${signal.radioType.name} • ${signal.channelLabel}",
+                    text = "${signal.radioType.name} • ${signal.channelLabel}$bandSuffix",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

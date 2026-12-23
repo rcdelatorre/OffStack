@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.common.TestTags
+import com.example.core.domain.util.MgrsUtmConverter
 import com.example.core.domain.model.ConverterCategory
 import com.example.core.domain.util.CoordinateConverter
 import com.example.core.domain.util.MorseCodec
@@ -274,8 +275,14 @@ fun ConverterToolDialog(onDismiss: () -> Unit) {
                 val numericLon = secondaryInput.toDoubleOrNull()
                 val resultText = when (category) {
                     ConverterCategory.COORDINATES -> {
-                        if (numeric != null && numericLon != null) {
-                            "${CoordinateConverter.decimalToDms(numeric, true)}\n${CoordinateConverter.decimalToDms(numericLon, false)}"
+                        if (numeric != null && numericLon != null &&
+                            numeric.isFinite() && numericLon.isFinite() &&
+                            numeric in -90.0..90.0 && numericLon in -180.0..180.0
+                        ) {
+                            val dms = "${CoordinateConverter.decimalToDms(numeric, true)}\n${CoordinateConverter.decimalToDms(numericLon, false)}"
+                            val utm = MgrsUtmConverter.latLonToUtm(numeric, numericLon)?.format() ?: "Out of UTM bounds"
+                            val mgrs = MgrsUtmConverter.latLonToMgrs(numeric, numericLon) ?: "Out of MGRS bounds"
+                            "$dms\nUTM: $utm\nMGRS: $mgrs"
                         } else {
                             "Enter valid decimal degrees"
                         }

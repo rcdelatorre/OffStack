@@ -1,5 +1,6 @@
 package com.example.ui.map
 
+import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.FieldWaypoint
 import com.example.core.domain.model.GnssFix
 import com.example.core.domain.model.GnssStatus
@@ -33,6 +34,7 @@ data class MapUiState(
     val panCenterLon: Double? = null,
     val followGnss: Boolean = true,
     val useMetricUnits: Boolean = true,
+    val coordinateFormat: CoordinateFormat = CoordinateFormat.DD,
     val showSetupDialog: Boolean = false,
     val showAddWaypointDialog: Boolean = false,
     val showCoordEntryDialog: Boolean = false,

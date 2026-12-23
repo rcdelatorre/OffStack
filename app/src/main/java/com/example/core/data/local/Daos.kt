@@ -25,6 +25,9 @@ interface SensorLogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entries: List<SensorLogEntity>)
 
+    @Query("DELETE FROM sensor_logs WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
     @Query("DELETE FROM sensor_logs")
     suspend fun clearAll()
 }

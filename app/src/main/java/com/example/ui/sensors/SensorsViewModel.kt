@@ -12,6 +12,7 @@ import com.example.core.domain.model.SensorTelemetry
 import com.example.core.domain.util.MagneticDeclinationHelper
 import com.example.core.hardware.LocationSource
 import com.example.core.hardware.SensorTelemetrySource
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -151,7 +153,13 @@ class SensorsViewModel(
 
     init {
         viewModelScope.launch {
-            locationSource.observeLocation().collect { (_, fix) ->
+            @OptIn(ExperimentalCoroutinesApi::class)
+            val locationUpdates = preferences.preferencesFlow
+                .map { it.gpsOnlyMode }
+                .distinctUntilChanged()
+                .flatMapLatest { gpsOnly -> locationSource.observeLocation(gpsOnly) }
+
+            locationUpdates.collect { (_, fix) ->
                 if (fix != null) {
                     val alt = fix.altitudeMeters?.toFloat()
                     val decl = MagneticDeclinationHelper.computeDeclinationDegrees(

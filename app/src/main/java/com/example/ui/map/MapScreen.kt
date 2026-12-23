@@ -76,6 +76,7 @@ fun MapScreen(
     onShowMessage: (String) -> Unit,
     onConsumeFeedback: () -> Unit,
     onToggleTrueNorth: () -> Unit = {},
+    onCycleCoordinateFormat: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboard.current
@@ -306,6 +307,7 @@ fun MapScreen(
             onOpenTripStats = { onSetTripStatsDialogVisible(true) },
             onCopyCoords = copyPlainText,
             onToggleTrueNorth = onToggleTrueNorth,
+            onCycleCoordinateFormat = onCycleCoordinateFormat,
             modifier = Modifier.align(Alignment.TopCenter),
         )
 
@@ -388,6 +390,8 @@ fun MapScreen(
                 trackPointCount = uiState.trackPoints.size,
                 currentLat = uiState.currentFix?.latitude,
                 currentLon = uiState.currentFix?.longitude,
+                coordinateFormat = uiState.coordinateFormat,
+                onCopyCoords = copyPlainText,
                 onSelectTarget = onSetTargetWaypoint,
                 onEdit = onUpdateWaypoint,
                 onDelete = onDeleteWaypoint,
