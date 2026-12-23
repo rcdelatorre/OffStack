@@ -1,7 +1,9 @@
 package com.example
 
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import androidx.room.Room
@@ -21,17 +23,18 @@ import com.example.ui.audio.AudioViewModel
 import com.example.ui.map.MapViewModel
 import com.example.ui.sensors.SensorsViewModel
 import com.example.ui.settings.SettingsViewModel
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -41,31 +44,39 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /**
+ * In-memory [DataStore] for deterministic ViewModel tests (real disk-backed
+ * DataStore persistence is verified in `FieldDataRepositoryTest`).
+ */
+private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+    private val mutex = Mutex()
+    private val state = MutableStateFlow(emptyPreferences())
+
+    override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        mutex.withLock {
+            val updated = transform(state.value)
+            state.value = updated
+            updated
+        }
+}
+
+/**
  * Tests covering Audio clip management & gain persistence, Settings contrast &
  * diagnostics, Sensors QNH calibration & sparkline ring cap, and Map GPX import.
- *
- * Uses a real single-thread Main dispatcher and isolated per-test DataStore
- * under [runBlocking] to avoid `runTest` virtual-scheduler deadlocks with
- * real Room/DataStore I/O on constrained CI runners.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AudioSettingsAndQnhTest {
-
-    @get:Rule
-    val tempFolder = TemporaryFolder()
 
     private val syncExecutor = Executor { command -> command.run() }
 
@@ -73,7 +84,6 @@ class AudioSettingsAndQnhTest {
     private lateinit var context: Context
     private lateinit var database: OffStackDatabase
     private lateinit var repository: FieldDataRepository
-    private lateinit var dataStoreScope: CoroutineScope
     private lateinit var preferences: OffStackPreferences
     private lateinit var viewModelStore: ViewModelStore
 
@@ -89,12 +99,7 @@ class AudioSettingsAndQnhTest {
             .setTransactionExecutor(syncExecutor)
             .build()
         repository = FieldDataRepository(database, DefaultDispatchersProvider())
-        dataStoreScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-        val testDataStore = PreferenceDataStoreFactory.create(
-            scope = dataStoreScope,
-            produceFile = { tempFolder.newFile("offstack_prefs_${UUID.randomUUID()}.preferences_pb") },
-        )
-        preferences = OffStackPreferences(context, dataStoreOverride = testDataStore)
+        preferences = OffStackPreferences(context, dataStoreOverride = InMemoryPreferencesDataStore())
         runBlocking {
             preferences.setAutoSaveSensorLogs(false)
             preferences.setSeaLevelPressureHpa(OffStackPreferences.STANDARD_QNH_HPA)
@@ -106,7 +111,6 @@ class AudioSettingsAndQnhTest {
     @After
     fun tearDown() {
         viewModelStore.clear()
-        dataStoreScope.cancel()
         database.close()
         Dispatchers.resetMain()
         mainDispatcher.close()
@@ -118,9 +122,21 @@ class AudioSettingsAndQnhTest {
     }
 
     private suspend fun <T> Flow<T>.awaitFirst(
-        timeoutMillis: Long = 15_000L,
+        timeoutMillis: Long = 10_000L,
         predicate: (T) -> Boolean,
-    ): T = withTimeout(timeoutMillis) { first(predicate) }
+    ): T {
+        var lastSeen: T? = null
+        return try {
+            withTimeout(timeoutMillis) {
+                first { value ->
+                    lastSeen = value
+                    predicate(value)
+                }
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            throw AssertionError("Timed out after ${timeoutMillis}ms. Last observed value: $lastSeen", timeout)
+        }
+    }
 
     @Test
     fun `AudioViewModel renames, rejects blank titles, clamps mic gain, and deletes clips`() = runBlocking {
