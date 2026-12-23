@@ -47,23 +47,40 @@ jobs:
       - name: Run unit & Robolectric tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
-
-      - name: Package & rename debug APK
+      - name: Build & package APK
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* && -z "$RELEASE_KEYSTORE_BASE64" ]]; then
+            echo "::error::Missing RELEASE_KEYSTORE_BASE64 secret for tagged release."
+            exit 1
+          fi
+
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="$GITHUB_REF_NAME"
           else
             VERSION="v$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')"
           fi
-          APK_BASE="OffStack-${VERSION}-debug"
+          APK_BASE="OffStack-${VERSION}"
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_BASE}.apk"
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" && -n "$RELEASE_KEYSTORE_BASE64" ]]; then
+            KS_PATH="${RUNNER_TEMP}/offstack-upload.jks"
+            trap 'rm -f "$KS_PATH"' EXIT
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KS_PATH"
+            KEYSTORE_PATH="$KS_PATH" ./gradlew :app:assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "dist/${APK_BASE}.apk"
+          else
+            ./gradlew :app:assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/${APK_BASE}.apk"
+          fi
+
           echo "APK_BASE=${APK_BASE}" >> "$GITHUB_ENV"
           echo "APK_PATH=dist/${APK_BASE}.apk" >> "$GITHUB_ENV"
 
-      - name: Upload debug APK artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_BASE }}
