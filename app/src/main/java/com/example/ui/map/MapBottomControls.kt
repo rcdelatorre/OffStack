@@ -43,6 +43,7 @@ internal fun MapBottomControls(
     onOpenWaypoints: () -> Unit,
     onOpenArchiveManager: () -> Unit,
     onClearRoute: () -> Unit,
+    onClearTripOverlay: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -52,6 +53,22 @@ internal fun MapBottomControls(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (uiState.activeTripOverlayName != null) {
+            FilledTonalButton(
+                onClick = onClearTripOverlay,
+                modifier = Modifier.testTag(TestTags.MAP_CLEAR_TRIP_OVERLAY_BUTTON),
+                shape = CircleShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.map_trip_clear_overlay, uiState.activeTripOverlayName))
+            }
+        }
+
         if (uiState.importedRoutePoints.isNotEmpty()) {
             FilledTonalButton(
                 onClick = onClearRoute,

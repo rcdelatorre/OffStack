@@ -327,8 +327,8 @@ fun SosBeaconDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "Accuracy ±${currentFix.accuracyMeters.toInt()} m" +
-                                    (currentFix.altitudeMeters?.let { " • Alt ${it.toInt()} m" } ?: ""),
+                                text = stringResource(R.string.sos_accuracy_format, currentFix.accuracyMeters.toInt()) +
+                                    (currentFix.altitudeMeters?.let { stringResource(R.string.sos_altitude_suffix_format, it.toInt()) } ?: ""),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = telemetry.elevation,
                             )

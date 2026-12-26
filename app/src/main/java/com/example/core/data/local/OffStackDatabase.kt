@@ -22,8 +22,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AudioRecordingEntity::class,
         TrackPointEntity::class,
         ChecklistItemEntity::class,
+        SavedTripEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class OffStackDatabase : RoomDatabase() {
@@ -34,6 +35,7 @@ abstract class OffStackDatabase : RoomDatabase() {
     abstract fun audioRecordingDao(): AudioRecordingDao
     abstract fun trackPointDao(): TrackPointDao
     abstract fun checklistItemDao(): ChecklistItemDao
+    abstract fun savedTripDao(): SavedTripDao
 
     companion object {
         const val DATABASE_NAME = "offstack_field.db"
@@ -94,13 +96,34 @@ abstract class OffStackDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds `saved_trips` table for archived named tracks independent of live breadcrumbs. */
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `saved_trips` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        `createdAtMillis` INTEGER NOT NULL,
+                        `pointCount` INTEGER NOT NULL,
+                        `totalDistanceMeters` REAL NOT NULL,
+                        `elapsedMillis` INTEGER NOT NULL,
+                        `elevationGainMeters` REAL NOT NULL,
+                        `pointsJson` TEXT NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun create(context: Context): OffStackDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 OffStackDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
         }
     }

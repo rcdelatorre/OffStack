@@ -38,8 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +52,7 @@ import com.example.ui.theme.telemetryColors
 /**
  * Reusable spring-pressed container reproducing the tactile "squish" feel of
  * the OffStack prototype while honoring Material 3 ripple and accessibility.
+ * Non-clickable cards bypass interaction and animation allocations completely.
  */
 @Composable
 fun SquishCard(
@@ -62,10 +63,22 @@ fun SquishCard(
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (onClick == null) {
+        Surface(
+            modifier = modifier.clip(shape),
+            shape = shape,
+            color = containerColor,
+            border = border,
+        ) {
+            Column(content = content)
+        }
+        return
+    }
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.96f else 1f,
+    val scaleState = animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
@@ -73,21 +86,19 @@ fun SquishCard(
         label = "squish_scale",
     )
 
-    val clickModifier = if (onClick != null) {
-        Modifier.clickable(
-            interactionSource = interactionSource,
-            indication = ripple(),
-            onClick = onClick,
-        )
-    } else {
-        Modifier
-    }
-
     Surface(
         modifier = modifier
-            .scale(scale)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
             .clip(shape)
-            .then(clickModifier),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick,
+            ),
         shape = shape,
         color = containerColor,
         border = border,

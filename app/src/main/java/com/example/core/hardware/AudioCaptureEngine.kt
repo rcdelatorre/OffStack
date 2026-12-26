@@ -98,7 +98,9 @@ class AudioCaptureEngine(private val context: Context) {
         }
 
         val sampleBuffer = ShortArray(READ_SAMPLES)
+        val pcmByteBuffer = ByteBuffer.allocate(READ_SAMPLES * 2).order(ByteOrder.LITTLE_ENDIAN)
         var recordingStartMillis = 0L
+        var lastTickMillis = 0L
 
         try {
             recorder.startRecording()
@@ -122,13 +124,19 @@ class AudioCaptureEngine(private val context: Context) {
                 emit(frame)
 
                 if (isRecordingProvider()) {
+                    val now = System.currentTimeMillis()
                     if (recordingStartMillis == 0L) {
-                        recordingStartMillis = System.currentTimeMillis()
+                        recordingStartMillis = now
+                        lastTickMillis = 0L
                     }
-                    appendPcmToActiveWav(slice, gain)
-                    onRecordingTick(System.currentTimeMillis() - recordingStartMillis)
+                    appendPcmToActiveWav(slice, gain, pcmByteBuffer)
+                    if (now - lastTickMillis >= RECORDING_TICK_INTERVAL_MS) {
+                        lastTickMillis = now
+                        onRecordingTick(now - recordingStartMillis)
+                    }
                 } else {
                     recordingStartMillis = 0L
+                    lastTickMillis = 0L
                 }
             }
         } catch (cancel: CancellationException) {
@@ -263,9 +271,19 @@ class AudioCaptureEngine(private val context: Context) {
         mediaPlayer = null
     }
 
-    private fun appendPcmToActiveWav(samples: ShortArray, gain: Float) {
+    private fun appendPcmToActiveWav(
+        samples: ShortArray,
+        gain: Float,
+        reusableBuffer: ByteBuffer,
+    ) {
         val raf = recordingStream ?: return
-        val byteBuffer = ByteBuffer.allocate(samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val byteCount = samples.size * 2
+        val byteBuffer = if (reusableBuffer.capacity() >= byteCount) {
+            reusableBuffer.clear()
+            reusableBuffer
+        } else {
+            ByteBuffer.allocate(byteCount).order(ByteOrder.LITTLE_ENDIAN)
+        }
 
         for (sample in samples) {
             val scaled = (sample * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
@@ -274,8 +292,8 @@ class AudioCaptureEngine(private val context: Context) {
 
         val bytes = byteBuffer.array()
         runCatching {
-            raf.write(bytes)
-            recordingDataBytes += bytes.size
+            raf.write(bytes, 0, byteCount)
+            recordingDataBytes += byteCount
         }
     }
 
@@ -307,5 +325,6 @@ class AudioCaptureEngine(private val context: Context) {
         private const val BITS_PER_SAMPLE = 16
         private const val READ_SAMPLES = 1024
         private const val WAV_HEADER_BYTES = 44
+        private const val RECORDING_TICK_INTERVAL_MS = 250L
     }
 }

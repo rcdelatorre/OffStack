@@ -158,3 +158,24 @@ interface ChecklistItemDao {
     @Query("DELETE FROM checklist_items")
     suspend fun clearAll()
 }
+
+/** Data access object for archived named GPS trips. */
+@Dao
+interface SavedTripDao {
+
+    @Query("SELECT * FROM saved_trips ORDER BY createdAtMillis DESC")
+    fun observeTrips(): Flow<List<SavedTripEntity>>
+
+    @Query("SELECT * FROM saved_trips ORDER BY createdAtMillis DESC")
+    suspend fun getAll(): List<SavedTripEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(trip: SavedTripEntity): Long
+
+    @Query("UPDATE saved_trips SET name = :newName, note = :newNote WHERE id = :id")
+    suspend fun updateMetaById(id: Long, newName: String, newNote: String)
+
+    @Query("DELETE FROM saved_trips WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+

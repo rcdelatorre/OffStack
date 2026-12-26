@@ -7,8 +7,10 @@ import com.example.core.common.AppResult
 import com.example.core.data.preferences.OffStackPreferences
 import com.example.core.data.repository.FieldDataRepository
 import com.example.core.domain.model.ElevationSource
+import com.example.core.domain.model.GnssFix
 import com.example.core.domain.model.SensorLogEntry
 import com.example.core.domain.model.SensorTelemetry
+import com.example.core.domain.util.DeclinationCache
 import com.example.core.domain.util.MagneticDeclinationHelper
 import com.example.core.hardware.LocationSource
 import com.example.core.hardware.SensorTelemetrySource
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ data class SensorsUiState(
     val peakEmfUt: Float = 0f,
     val useTrueNorth: Boolean = false,
     val declinationDegrees: Float? = null,
+    val currentFix: GnssFix? = null,
     val showQnhDialog: Boolean = false,
     val lastSnapshotFeedback: String? = null,
 ) {
@@ -75,65 +79,93 @@ class SensorsViewModel(
 ) : ViewModel() {
 
     private val localState = MutableStateFlow(LocalCalibrationState())
+    private val historyTracker = HistoryTracker()
+    private val declinationCache = DeclinationCache()
 
     private data class LocalCalibrationState(
         val pitchTare: Float = 0f,
         val rollTare: Float = 0f,
+        val snapshotFeedback: String? = null,
+        val showQnhDialog: Boolean = false,
+    )
+
+    private data class LocationMeta(
+        val fix: GnssFix? = null,
         val gnssAltitudeFallback: Float? = null,
         val declinationDegrees: Float? = null,
-        val snapshotFeedback: String? = null,
-        val peakEmf: Float = 0f,
-        val showQnhDialog: Boolean = false,
-        val history: TelemetryHistory = TelemetryHistory(),
-        val lastHistoryPushMs: Long = 0L,
     )
+
+    private class HistoryTracker {
+        private var peakEmf: Float = 0f
+        private var history: TelemetryHistory = TelemetryHistory()
+        private var lastHistoryPushMs: Long = 0L
+
+        @Synchronized
+        fun record(
+            rawTelemetry: SensorTelemetry,
+            resolvedElevation: Float?,
+            now: Long,
+        ): Pair<Float, TelemetryHistory> {
+            if (rawTelemetry.peakMagneticFieldUt > peakEmf) {
+                peakEmf = rawTelemetry.peakMagneticFieldUt
+            }
+            if (now - lastHistoryPushMs >= HISTORY_SAMPLE_INTERVAL_MS) {
+                lastHistoryPushMs = now
+                history = TelemetryHistory(
+                    elevation = appendSample(history.elevation, resolvedElevation),
+                    temperature = appendSample(history.temperature, rawTelemetry.temperatureCelsius),
+                    emf = appendSample(history.emf, rawTelemetry.magneticFieldUt),
+                    illuminance = appendSample(history.illuminance, rawTelemetry.illuminanceLux),
+                )
+            }
+            return peakEmf to history
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val locationMetaFlow = preferences.preferencesFlow
+        .map { it.gpsOnlyMode }
+        .distinctUntilChanged()
+        .flatMapLatest { gpsOnly -> locationSource.observeLocation(gpsOnly) }
+        .map { (_, fix) ->
+            LocationMeta(
+                fix = fix,
+                gnssAltitudeFallback = fix?.altitudeMeters?.toFloat(),
+                declinationDegrees = declinationCache.resolve(fix),
+            )
+        }
+        .onStart { emit(LocationMeta()) }
 
     val uiState: StateFlow<SensorsUiState> = combine(
         sensorSource.observeTelemetry(),
         preferences.preferencesFlow,
+        locationMetaFlow,
         localState,
-    ) { rawTelemetry, prefs, calibration ->
+    ) { rawTelemetry, prefs, locMeta, calibration ->
         // Recompute barometric elevation using the user's calibrated QNH reference pressure.
         val calibratedBaroAltitude = rawTelemetry.pressureHpa?.let { hpa ->
             SensorManager.getAltitude(prefs.seaLevelPressureHpa, hpa)
         }
 
-        val resolvedElevation = calibratedBaroAltitude ?: calibration.gnssAltitudeFallback
+        val resolvedElevation = calibratedBaroAltitude ?: locMeta.gnssAltitudeFallback
         val resolvedSource = when {
             calibratedBaroAltitude != null -> ElevationSource.BAROMETER
-            calibration.gnssAltitudeFallback != null -> ElevationSource.GNSS
+            locMeta.gnssAltitudeFallback != null -> ElevationSource.GNSS
             else -> ElevationSource.UNAVAILABLE
         }
 
-        val currentPeak = maxOf(calibration.peakEmf, rawTelemetry.peakMagneticFieldUt)
-        val now = System.currentTimeMillis()
-        if (currentPeak > calibration.peakEmf || now - calibration.lastHistoryPushMs >= HISTORY_SAMPLE_INTERVAL_MS) {
-            localState.update { prev ->
-                val shouldSample = now - prev.lastHistoryPushMs >= HISTORY_SAMPLE_INTERVAL_MS
-                val nextHistory = if (shouldSample) {
-                    TelemetryHistory(
-                        elevation = appendSample(prev.history.elevation, resolvedElevation),
-                        temperature = appendSample(prev.history.temperature, rawTelemetry.temperatureCelsius),
-                        emf = appendSample(prev.history.emf, rawTelemetry.magneticFieldUt),
-                        illuminance = appendSample(prev.history.illuminance, rawTelemetry.illuminanceLux),
-                    )
-                } else {
-                    prev.history
-                }
-                prev.copy(
-                    peakEmf = maxOf(prev.peakEmf, rawTelemetry.peakMagneticFieldUt),
-                    history = nextHistory,
-                    lastHistoryPushMs = if (shouldSample) now else prev.lastHistoryPushMs,
-                )
-            }
-        }
+        val (currentPeak, nextHistory) = historyTracker.record(
+            rawTelemetry = rawTelemetry,
+            resolvedElevation = resolvedElevation,
+            now = System.currentTimeMillis(),
+        )
 
         SensorsUiState(
             telemetry = rawTelemetry.copy(
                 elevationMeters = resolvedElevation,
                 elevationSource = resolvedSource,
             ),
-            history = calibration.history,
+            history = nextHistory,
             qnhPressureHpa = prefs.seaLevelPressureHpa,
             useMetricUnits = prefs.useMetricUnits,
             autoSaveEnabled = prefs.autoSaveSensorLogs,
@@ -141,43 +173,18 @@ class SensorsViewModel(
             rollTareOffset = calibration.rollTare,
             peakEmfUt = currentPeak,
             useTrueNorth = prefs.useTrueNorth,
-            declinationDegrees = calibration.declinationDegrees,
+            declinationDegrees = locMeta.declinationDegrees,
+            currentFix = locMeta.fix,
             showQnhDialog = calibration.showQnhDialog,
             lastSnapshotFeedback = calibration.snapshotFeedback,
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
+        started = SharingStarted.WhileSubscribed(1_500L),
         initialValue = SensorsUiState(),
     )
 
     init {
-        viewModelScope.launch {
-            @OptIn(ExperimentalCoroutinesApi::class)
-            val locationUpdates = preferences.preferencesFlow
-                .map { it.gpsOnlyMode }
-                .distinctUntilChanged()
-                .flatMapLatest { gpsOnly -> locationSource.observeLocation(gpsOnly) }
-
-            locationUpdates.collect { (_, fix) ->
-                if (fix != null) {
-                    val alt = fix.altitudeMeters?.toFloat()
-                    val decl = MagneticDeclinationHelper.computeDeclinationDegrees(
-                        latitude = fix.latitude,
-                        longitude = fix.longitude,
-                        altitudeMeters = fix.altitudeMeters,
-                        timeMillis = fix.timestampMillis,
-                    )
-                    localState.update {
-                        it.copy(
-                            gnssAltitudeFallback = alt ?: it.gnssAltitudeFallback,
-                            declinationDegrees = decl ?: it.declinationDegrees,
-                        )
-                    }
-                }
-            }
-        }
-
         // Run periodic snapshot persistence only while Auto-save Sensor Logs is enabled.
         viewModelScope.launch {
             preferences.preferencesFlow

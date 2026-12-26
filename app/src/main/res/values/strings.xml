@@ -2,7 +2,7 @@
 <resources>
     <!-- App identity -->
     <string name="app_name">OffStack</string>
-    <string name="app_header_title">Field Tools</string>
+    <string name="app_header_title">OffStack</string>
     <string name="status_zero_network">Zero Network</string>
     <string name="status_local_link">Local Link</string>
     <string name="status_online">Connected</string>
@@ -393,5 +393,92 @@
     <string name="comms_reconnecting_format">Reconnecting %1$s (%2$d/%3$d)…</string>
     <string name="cd_play_voice_note">Play voice note</string>
     <string name="cd_stop_voice_note">Stop voice note</string>
+
+    <!-- Solar ephemeris card -->
+    <string name="solar_card_title">Solar Ephemeris</string>
+    <string name="solar_card_subtitle_offline">Offline NOAA solar math</string>
+    <string name="solar_waiting_fix">Waiting for GNSS fix to compute local sunrise, sunset, and twilight times.</string>
+    <string name="solar_label_sunrise">Sunrise</string>
+    <string name="solar_label_sunset">Sunset</string>
+    <string name="solar_label_civil_dawn">Civil Dawn</string>
+    <string name="solar_label_civil_dusk">Civil Dusk</string>
+    <string name="solar_label_solar_noon">Solar Noon</string>
+    <string name="solar_label_daylight">Daylight</string>
+    <string name="solar_polar_day">Midnight sun — 24h daylight</string>
+    <string name="solar_polar_night">Polar night — sun stays below horizon</string>
+    <string name="solar_twilight_continuous">Continuous civil twilight</string>
+
+    <!-- Offline map scale bar & center coordinates -->
+    <string name="map_center_prefix">CTR</string>
+    <string name="cd_copy_center_coords">Copy map center coordinates</string>
+    <string name="cd_map_scale_bar">Map scale bar showing %1$s</string>
+
+    <!-- Saved named trips -->
+    <string name="map_saved_trips_title">Saved Trips</string>
+    <string name="map_action_saved_trips">Saved Trips (%1$d)</string>
+    <string name="map_action_saved_trips_plain">Saved Trips</string>
+    <string name="map_trip_name_label">Trip name</string>
+    <string name="map_trip_name_hint">e.g., Ridge Loop</string>
+    <string name="map_trip_note_label">Note (optional)</string>
+    <string name="map_trip_save_current">Archive Current Track (%1$d pts)</string>
+    <string name="map_trip_empty_live">Record at least 2 GNSS track points to archive a named trip.</string>
+    <string name="map_trip_empty_library">No saved trips yet. Archive your live track to keep a named copy here.</string>
+    <string name="map_trip_overlay_show">Overlay</string>
+    <string name="map_trip_overlay_active">Active</string>
+    <string name="map_trip_clear_overlay">Hide Trip: %1$s</string>
+    <string name="map_trip_rename_title">Rename Saved Trip</string>
+    <string name="map_trip_gpx_exported">Saved trip exported to GPX</string>
+    <string name="map_trip_gpx_failed">Failed to export saved trip GPX</string>
+    <string name="cd_export_trip_gpx">Export saved trip as GPX</string>
+    <string name="cd_rename_trip">Rename saved trip</string>
+    <string name="cd_delete_trip">Delete saved trip</string>
+    <plurals name="map_trip_points_count">
+        <item quantity="one">%1$d pt</item>
+        <item quantity="other">%1$d pts</item>
+    </plurals>
+
+    <!-- Audio clip search, sort & summary -->
+    <string name="audio_search_hint">Search clips by title</string>
+    <string name="audio_search_clear">Clear search</string>
+    <string name="audio_clips_no_match">No clips match your search.</string>
+    <plurals name="audio_summary_count">
+        <item quantity="one">%1$d clip</item>
+        <item quantity="other">%1$d clips</item>
+    </plurals>
+
+    <!-- Audit-extracted UI & accessibility strings -->
+    <string name="cd_trip_stats">Trip statistics</string>
+    <string name="cd_zoom_in">Zoom in</string>
+    <string name="cd_zoom_out">Zoom out</string>
+    <string name="cd_recenter_gnss">Recenter on GNSS fix</string>
+    <string name="cd_enter_coordinates">Enter coordinates</string>
+    <string name="cd_start_track_logging">Start background track logging</string>
+    <string name="cd_stop_track_logging">Stop background track logging</string>
+    <string name="map_track_permission_required">Grant location permission before starting track logging</string>
+    <string name="map_mbtiles_copy_failed">Unable to copy selected MBTiles archive</string>
+    <string name="map_mbtiles_invalid_archive">Selected file is not a valid SQLite MBTiles archive</string>
+    <string name="map_mbtiles_too_large">MBTiles archive exceeds 250 MB safety limit</string>
+    <string name="cd_active_map">Active map</string>
+    <string name="cd_delete_archive_format">Delete %1$s</string>
+    <string name="map_archive_status_active">" • Active"</string>
+    <string name="map_archive_status_load">" • Tap to load"</string>
+    <string name="map_layer_tactical_grid">" • Tactical Grid"</string>
+    <string name="map_trip_chip_format">%1$s • %2$s • %3$d pts</string>
+    <string name="cd_configure_identity">Configure callsign and encryption</string>
+    <string name="cd_disconnect_peer">Disconnect peer link</string>
+    <string name="cd_share_live_pin">Share live GPS pin</string>
+    <string name="cd_rf_secured">Secured</string>
+    <string name="comms_pin_altitude_format">Altitude: %1$d m</string>
+    <string name="cd_message_delivered">Delivered</string>
+    <string name="cd_message_sent">Sent</string>
+    <string name="cd_retry_send_p2p">Retry send over P2P link</string>
+    <string name="cd_calibrate_qnh">Calibrate QNH pressure</string>
+    <string name="sos_accuracy_format">Accuracy ±%1$d m</string>
+    <string name="sos_altitude_suffix_format">" • Alt %1$d m"</string>
+    <string name="logbook_summary_elev_format">Elev %1$s – %2$s (avg %3$s)</string>
+    <string name="logbook_summary_temp_format">Temp %1$s – %2$s (avg %3$s)</string>
+    <string name="logbook_summary_emf_format">EMF avg %1$s • max %2$s μT</string>
+    <string name="logbook_entry_readings_format">Elev %1$s • Temp %2$s • EMF %3$s μT</string>
+    <string name="logbook_entry_tilt_lux_format">Tilt P:%1$s R:%2$s • Lux %3$s</string>
 </resources>
 

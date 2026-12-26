@@ -8,7 +8,7 @@ OffStack bundles offline mapping, peer-to-peer Wi-Fi Direct comms, hardware sens
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.06.01-4285F4?logo=jetpackcompose&logoColor=white)
 ![Offline](https://img.shields.io/badge/Network-Offline--First%20%2F%20Local--Only-1F2937)
-![Tests](https://img.shields.io/badge/Tests-128%20passing-22C55E)
+![Tests](https://img.shields.io/badge/Tests-156%20passing-22C55E)
 
 ---
 
@@ -20,6 +20,7 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 - **No OS cloud backup** — `android:allowBackup="false"` with explicit exclusions in `backup_rules.xml` and `data_extraction_rules.xml`.
 - **Local-only sockets** — P2P TCP connections and saved hosts are strictly restricted by a DNS-free `LocalHostValidator` to loopback, link-local (`169.254.0.0/16`, `fe80::/10`), RFC 1918 private LAN (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), and IPv6 ULA literals.
 - **Bundled assets** — fonts (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`) are shipped locally under `res/font/`.
+- **High-refresh-rate performance** — destination-scoped state collection, shared `HandlerThread` sensor streams, async `Dispatchers.IO` MBTiles tile LRU caching, layered map canvas rendering, cached FFT tables, and peak display refresh-rate hints on live instrument tabs (`Sensors`, `Map`, `Audio`).
 
 ---
 
@@ -32,6 +33,8 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 - **Categorized waypoints** with custom colors, field notes, search, one-tap coordinate copy, and manual coordinate entry (**DD, DMS, UTM, and MGRS** via pure-Kotlin `MgrsUtmConverter`).
 - **Global coordinate format toggle** (`DD` / `DMS` / `UTM` / `MGRS`) persisted in DataStore, switchable from Settings or a tap-to-cycle pill on the Map HUD.
 - **GPX import/export** (`<wpt>` and `<trk>`) and live **elevation profile charts** + trip stats (distance, speed, duration, deadband-filtered elevation gain).
+- **Saved Named Trips library** (Room `v6`) — archive named copies of the live track independently of `track_points`, overlay them as dashed routes, export individual `.gpx` files, rename, or delete.
+- **Dynamic Web Mercator scale bar & center-coordinate readout** — metric/imperial cosine-corrected scale bar plus a crosshair and tap-to-copy `CTR` coordinate pill when panned off GNSS lock.
 - **Foreground logging service** (`FieldLoggingService`) with live point count, distance, and optional **GPS-Only Mode** (skips `NETWORK_PROVIDER`).
 
 ### 2. Local P2P Comms (Wi-Fi Direct) & RF Scanner
@@ -47,11 +50,12 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 ### 3. Sensors & Telemetry
 - Live **compass, barometer/QNH altimeter, accelerometer/vehicle level**, and ambient **light meter**.
 - **True vs. Magnetic North toggle** synced with Map and Tools preferences.
+- **Offline Solar Ephemeris card** — pure-Kotlin NOAA Sunrise, Sunset, Civil Dawn/Dusk, Solar Noon, and Daylight duration (including Polar Day/Night) from the live GNSS fix.
 - Optional **automatic sensor snapshot logging** persisted in Room.
 
 ### 4. Audio Analysis & Recorder
 - Real-time **FFT spectrogram** with 36 frequency bands and toggleable decaying **peak-hold trace** + reset control.
-- Local **WAV recording & playback** with unique collision-safe filenames and clip management.
+- Local **WAV recording & playback** with unique collision-safe filenames, clip summary header (count, combined duration, storage), search, and sort (`Newest`, `Longest`, `Largest`, `Name`).
 - **dB threshold auto-record trigger** and configurable mic gain.
 
 ### 5. Field Tools & Persistence
@@ -72,10 +76,10 @@ When cell towers, Wi-Fi routers, and cloud maps disappear, most apps become unus
 | **UI** | Jetpack Compose (BOM `2026.06.01`), Material 3, dynamic contrast themes |
 | **Architecture** | MVVM + Unidirectional Data Flow (`StateFlow` / `collectAsStateWithLifecycle`) |
 | **Concurrency** | Kotlin Coroutines & Flow |
-| **Database** | Room `2.7.0` (schema v5 with exported JSON schemas & safe migrations `1→2→3→4→5`) |
+| **Database** | Room `2.7.0` (schema v6 with exported JSON schemas & safe migrations `1→2→3→4→5→6`) |
 | **Preferences** | Jetpack DataStore Preferences `1.1.7` |
 | **Crypto** | AES-256-GCM + Android Keystore (`KeystoreSecretBox`, `P2pCryptoEngine`) |
-| **Testing** | JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, Compose UI Test (128 tests) |
+| **Testing** | JUnit 4, Kotlin Coroutines Test, Robolectric `4.16.1`, Compose UI Test (156 tests) |
 | **Build** | AGP `9.1.1`, KSP `2.3.14`, Gradle Kotlin DSL (`minSdk 24`, `targetSdk 37`, R8 code & resource shrinking on release) |
 
 ---
@@ -99,7 +103,7 @@ Every hardware feature is declared optional (`android:required="false"`) and run
 
 ```text
 app/
-├── schemas/                     # Exported Room schemas (v2–v5)
+├── schemas/                     # Exported Room schemas (v2–v6)
 └── src/
     ├── main/
     │   ├── java/com/example/
@@ -119,7 +123,7 @@ app/
     │   │       ├── theme/       # Dynamic M3 color schemes, typography, shapes
     │   │       └── tools/       # Checklist, SOS beacon, backup/restore, diagnostics
     │   └── res/                 # Bundled fonts, adaptive launcher icon, strings, backup rules
-    └── test/java/com/example/   # 128 unit, migration, hardening & Compose Robolectric tests
+    └── test/java/com/example/   # 156 unit, migration, hardening & Compose Robolectric tests
 ```
 
 ---
@@ -158,4 +162,4 @@ app/
 
 ## License
 
-Add your preferred license (e.g., MIT or Apache 2.0) here before publishing.
+All rights reserved. See repository settings for distribution and licensing terms.

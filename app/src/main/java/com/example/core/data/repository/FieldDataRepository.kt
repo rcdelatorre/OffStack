@@ -10,6 +10,7 @@ import com.example.core.domain.model.AudioRecording
 import com.example.core.domain.model.ChecklistItem
 import com.example.core.domain.model.DispatchMessage
 import com.example.core.domain.model.FieldWaypoint
+import com.example.core.domain.model.SavedTrip
 import com.example.core.domain.model.SensorLogEntry
 import com.example.core.domain.model.TrackPoint
 import com.example.core.domain.util.OffStackBackupSnapshot
@@ -68,6 +69,12 @@ class FieldDataRepository(
         }
     }
 
+    fun observeSavedTrips(): Flow<List<SavedTrip>> {
+        return database.savedTripDao().observeTrips().map { rows ->
+            rows.map { it.toDomain() }
+        }
+    }
+
     suspend fun saveSensorLog(entry: SensorLogEntry): AppResult<Long> = runIoCatching("Unable to save sensor log") {
         database.sensorLogDao().insert(entry.toEntity())
     }
@@ -120,6 +127,23 @@ class FieldDataRepository(
 
     suspend fun clearTrackPoints(): AppResult<Unit> = runIoCatching("Unable to clear track log") {
         database.trackPointDao().clearAll()
+    }
+
+    suspend fun saveTrip(trip: SavedTrip): AppResult<Long> = runIoCatching("Unable to save trip") {
+        val cleanName = trip.name.trim().take(60)
+        require(cleanName.isNotEmpty()) { "Trip name cannot be empty." }
+        database.savedTripDao().insert(trip.copy(name = cleanName, note = trip.note.trim().take(200)).toEntity())
+    }
+
+    suspend fun renameTrip(id: Long, newName: String, newNote: String): AppResult<Unit> =
+        runIoCatching("Unable to rename saved trip") {
+            val cleanName = newName.trim().take(60)
+            require(cleanName.isNotEmpty()) { "Trip name cannot be empty." }
+            database.savedTripDao().updateMetaById(id, cleanName, newNote.trim().take(200))
+        }
+
+    suspend fun deleteTrip(id: Long): AppResult<Unit> = runIoCatching("Unable to delete saved trip") {
+        database.savedTripDao().deleteById(id)
     }
 
     suspend fun saveChecklistItem(item: ChecklistItem): AppResult<Long> = runIoCatching("Unable to save checklist item") {

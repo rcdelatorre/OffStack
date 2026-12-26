@@ -94,6 +94,12 @@ fun AudioScreen(
     val shareChooserTitle = stringResource(R.string.audio_share_chooser_title)
     val missingFileMsg = stringResource(R.string.audio_share_missing_file)
     var clipPendingRename by remember { mutableStateOf<AudioRecording?>(null) }
+    var clipQuery by remember { mutableStateOf("") }
+    var clipSort by remember { mutableStateOf(AudioClipSortOrder.NEWEST) }
+    val clipSummary = remember(uiState.savedClips) { computeAudioClipSummary(uiState.savedClips) }
+    val visibleClips = remember(uiState.savedClips, clipQuery, clipSort) {
+        filterAndSortAudioClips(uiState.savedClips, clipQuery, clipSort)
+    }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -393,15 +399,31 @@ fun AudioScreen(
                 modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
             )
         } else {
-            uiState.savedClips.forEach { clip ->
-                SavedClipCard(
-                    clip = clip,
-                    isPlaying = uiState.playingClipId == clip.id,
-                    onTogglePlay = { onTogglePlayClip(clip) },
-                    onRename = { clipPendingRename = clip },
-                    onShare = { shareClip(clip) },
-                    onDelete = { onDeleteClip(clip) },
+            AudioClipSummaryHeader(summary = clipSummary)
+            AudioClipSearchAndSort(
+                query = clipQuery,
+                sortOrder = clipSort,
+                onQueryChange = { clipQuery = it },
+                onSortChange = { clipSort = it },
+            )
+            if (visibleClips.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.audio_clips_no_match),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
                 )
+            } else {
+                visibleClips.forEach { clip ->
+                    SavedClipCard(
+                        clip = clip,
+                        isPlaying = uiState.playingClipId == clip.id,
+                        onTogglePlay = { onTogglePlayClip(clip) },
+                        onRename = { clipPendingRename = clip },
+                        onShare = { shareClip(clip) },
+                        onDelete = { onDeleteClip(clip) },
+                    )
+                }
             }
         }
 

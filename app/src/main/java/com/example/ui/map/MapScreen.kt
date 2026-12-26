@@ -3,7 +3,6 @@ package com.example.ui.map
 import android.Manifest
 import android.content.ClipData
 import android.graphics.Bitmap
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -15,7 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,15 +30,16 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.domain.model.FieldWaypoint
 import com.example.core.domain.model.MapArchiveEntry
+import com.example.core.domain.model.SavedTrip
 import com.example.core.domain.model.WaypointCategory
 import com.example.core.domain.util.GpxRouteParser
+import com.example.core.domain.util.SavedTripCodec
 import com.example.core.service.FieldLoggingService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -77,6 +81,13 @@ fun MapScreen(
     onConsumeFeedback: () -> Unit,
     onToggleTrueNorth: () -> Unit = {},
     onCycleCoordinateFormat: () -> Unit = {},
+    onSetSavedTripsDialogVisible: (Boolean) -> Unit = {},
+    onSaveCurrentTrackAsTrip: (String, String) -> Unit = { _, _ -> },
+    onToggleTripOverlay: (SavedTrip) -> Unit = {},
+    onClearTripOverlay: () -> Unit = {},
+    onRenameTrip: (Long, String, String) -> Unit = { _, _, _ -> },
+    onDeleteTrip: (Long) -> Unit = {},
+    onBuildTripGpxExport: (SavedTrip) -> String = { "" },
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboard.current
@@ -88,6 +99,12 @@ fun MapScreen(
     val gpxExportFailedMsg = stringResource(R.string.map_gpx_export_failed)
     val gpxImportFailedMsg = stringResource(R.string.map_gpx_import_failed)
     val gpxTooLargeMsg = stringResource(R.string.map_gpx_import_too_large)
+    val tripGpxSavedMsg = stringResource(R.string.map_trip_gpx_exported)
+    val tripGpxFailedMsg = stringResource(R.string.map_trip_gpx_failed)
+    val mbtilesCopyFailedMsg = stringResource(R.string.map_mbtiles_copy_failed)
+    val mbtilesInvalidMsg = stringResource(R.string.map_mbtiles_invalid_archive)
+    val mbtilesTooLargeMsg = stringResource(R.string.map_mbtiles_too_large)
+    var tripPendingExport by remember { mutableStateOf<SavedTrip?>(null) }
 
     val copyPlainText: (String) -> Unit = { value ->
         scope.launch {
@@ -164,82 +181,39 @@ fun MapScreen(
         }
     }
 
+    val exportTripGpxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/gpx+xml"),
+    ) { uri ->
+        val trip = tripPendingExport
+        tripPendingExport = null
+        if (uri == null || trip == null) return@rememberLauncherForActivityResult
+        val gpxXml = onBuildTripGpxExport(trip)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(gpxXml.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                        true
+                    } ?: false
+                }.getOrDefault(false)
+            }
+            onShowMessage(if (ok) tripGpxSavedMsg else tripGpxFailedMsg)
+        }
+    }
+
     val loadMbtilesLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
-            val copyResult = withContext(Dispatchers.IO) {
-                runCatching {
-                    val mapDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "osmdroid")
-                        .apply { mkdirs() }
-                    val rawName = runCatching {
-                        context.contentResolver.query(
-                            uri,
-                            arrayOf(OpenableColumns.DISPLAY_NAME),
-                            null,
-                            null,
-                            null,
-                        )?.use { c ->
-                            if (c.moveToFirst()) c.getString(0) else null
-                        }
-                    }.getOrNull()
-                    val baseName = rawName
-                        ?.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                        ?.take(64)
-                        ?.takeIf { it.isNotBlank() }
-                        ?: "map_${System.currentTimeMillis()}.mbtiles"
-                    val normalizedName = if (
-                        baseName.endsWith(".mbtiles", ignoreCase = true) ||
-                        baseName.endsWith(".sqlite", ignoreCase = true)
-                    ) {
-                        baseName
-                    } else {
-                        "$baseName.mbtiles"
-                    }
-                    var destFile = File(mapDir, normalizedName)
-                    if (destFile.exists()) {
-                        val stem = normalizedName.substringBeforeLast('.')
-                        val ext = normalizedName.substringAfterLast('.', "mbtiles")
-                        destFile = File(mapDir, "${stem}_${System.currentTimeMillis() % 10000}.$ext")
-                    }
-                    val input = context.contentResolver.openInputStream(uri)
-                        ?: return@runCatching null
-
-                    input.use { stream ->
-                        val header = ByteArray(16)
-                        val headerRead = stream.read(header)
-                        val magic = if (headerRead > 0) String(header, 0, headerRead, Charsets.US_ASCII) else ""
-                        if (!magic.startsWith("SQLite format 3")) {
-                            return@runCatching INVALID_MBTILES_SENTINEL
-                        }
-
-                        var totalBytes = headerRead.toLong()
-                        FileOutputStream(destFile).use { out ->
-                            out.write(header, 0, headerRead)
-                            val buffer = ByteArray(16_384)
-                            while (true) {
-                                val read = stream.read(buffer)
-                                if (read == -1) break
-                                totalBytes += read
-                                if (totalBytes > MAX_MBTILES_BYTES) {
-                                    destFile.delete()
-                                    return@runCatching TOO_LARGE_SENTINEL
-                                }
-                                out.write(buffer, 0, read)
-                            }
-                        }
-                    }
-                    destFile
-                }.getOrNull()
-            }
-
-            when (copyResult) {
-                null -> onShowMessage("Unable to copy selected MBTiles archive")
-                INVALID_MBTILES_SENTINEL -> onShowMessage("Selected file is not a valid SQLite MBTiles archive")
-                TOO_LARGE_SENTINEL -> onShowMessage("MBTiles archive exceeds 250 MB safety limit")
-                is File -> {
-                    onOpenMbtilesFile(copyResult)
+            val mapDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "osmdroid")
+            when (val copyResult = MapArchiveController.copyMbtilesFromUri(context.contentResolver, uri, mapDir)) {
+                MbtilesCopyResult.Failed -> onShowMessage(mbtilesCopyFailedMsg)
+                MbtilesCopyResult.InvalidArchive -> onShowMessage(mbtilesInvalidMsg)
+                MbtilesCopyResult.TooLarge -> onShowMessage(mbtilesTooLargeMsg)
+                is MbtilesCopyResult.Success -> {
+                    onOpenMbtilesFile(copyResult.file)
                     onSetSetupDialogVisible(false)
                 }
             }
@@ -291,12 +265,39 @@ fun MapScreen(
             targetWaypoint = targetWp,
             routePoints = uiState.importedRoutePoints,
             trackPoints = uiState.trackPoints,
+            overlayTripPoints = uiState.activeTripOverlayPoints,
             zoomLevel = uiState.zoomLevel,
             cameraCenterLat = cameraLat,
             cameraCenterLon = cameraLon,
             hasMbtiles = uiState.activeMbtiles != null,
             tileProvider = tileProvider,
             onCameraTransform = onCameraTransform,
+            archiveKey = uiState.activeMbtiles?.filePath,
+        )
+
+        if (!uiState.followGnss) {
+            MapCenterCrosshair(modifier = Modifier.align(Alignment.Center))
+            MapCenterCoordPill(
+                cameraCenterLat = cameraLat,
+                cameraCenterLon = cameraLon,
+                coordinateFormat = uiState.coordinateFormat,
+                onCopyCoords = copyPlainText,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 12.dp, top = 72.dp),
+            )
+        }
+
+        MapScaleBar(
+            cameraCenterLat = cameraLat,
+            zoomLevel = uiState.zoomLevel,
+            useMetricUnits = uiState.useMetricUnits,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    start = 14.dp,
+                    bottom = if (uiState.importedRoutePoints.isNotEmpty() || uiState.activeTripOverlayName != null) 186.dp else 134.dp,
+                ),
         )
 
         MapTopHud(
@@ -334,6 +335,7 @@ fun MapScreen(
             onOpenWaypoints = { onSetWaypointsSheetVisible(true) },
             onOpenArchiveManager = { onSetSetupDialogVisible(true) },
             onClearRoute = onClearRoute,
+            onClearTripOverlay = onClearTripOverlay,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
@@ -376,6 +378,26 @@ fun MapScreen(
             onDismiss = { onSetTripStatsDialogVisible(false) },
             trackProfile = uiState.trackElevationProfile,
             routeProfile = uiState.routeElevationProfile,
+            savedTripCount = uiState.savedTrips.size,
+            onOpenSavedTrips = { onSetSavedTripsDialogVisible(true) },
+        )
+    }
+
+    if (uiState.showSavedTripsDialog) {
+        SavedTripsDialog(
+            liveTrackPointCount = uiState.trackPoints.size,
+            savedTrips = uiState.savedTrips,
+            activeOverlayTripId = uiState.activeTripOverlayId,
+            useMetricUnits = uiState.useMetricUnits,
+            onArchiveCurrentTrack = onSaveCurrentTrackAsTrip,
+            onToggleOverlay = onToggleTripOverlay,
+            onExportTripGpx = { trip ->
+                tripPendingExport = trip
+                exportTripGpxLauncher.launch("${SavedTripCodec.sanitizeFileStem(trip.name)}.gpx")
+            },
+            onRenameTrip = onRenameTrip,
+            onDeleteTrip = onDeleteTrip,
+            onDismiss = { onSetSavedTripsDialogVisible(false) },
         )
     }
 
@@ -410,6 +432,4 @@ fun MapScreen(
     }
 }
 
-private const val TOO_LARGE_SENTINEL = "__OFFSTACK_TOO_LARGE__"
-private const val INVALID_MBTILES_SENTINEL = "__OFFSTACK_INVALID_MBTILES__"
-private const val MAX_MBTILES_BYTES = 250L * 1024L * 1024L
+private const val TOO_LARGE_SENTINEL = "__GPX_TOO_LARGE__"

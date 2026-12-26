@@ -36,9 +36,17 @@ fun SpectrogramCanvas(
     ) {
         val count = bands.size.coerceAtLeast(1)
         val gapPx = 3.dp.toPx()
+        val segmentGapPx = 2.dp.toPx()
+        val idleHeightPx = 6.dp.toPx()
+        val idleTopY = size.height - idleHeightPx
         val barWidth = ((size.width - gapPx * (count - 1)) / count).coerceAtLeast(2f)
         val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
         val capHeightPx = 2.5.dp.toPx()
+        val capRadius = CornerRadius(capHeightPx / 2f, capHeightPx / 2f)
+        val idleSize = Size(barWidth, idleHeightPx)
+        val maxLowHeight = size.height * 0.55f
+        val maxMidHeight = size.height * 0.25f
+        val peakCapDefault = peakCapColor.copy(alpha = 0.85f)
 
         for (i in 0 until count) {
             val energy = bands[i].coerceIn(0f, 1f)
@@ -47,15 +55,15 @@ fun SpectrogramCanvas(
             // Subtle baseline bar so silent state still reads cleanly as an instrument.
             drawRoundRect(
                 color = idleTrackColor,
-                topLeft = Offset(x, size.height - 6.dp.toPx()),
-                size = Size(barWidth, 6.dp.toPx()),
+                topLeft = Offset(x, idleTopY),
+                size = idleSize,
                 cornerRadius = radius,
             )
 
             if (energy > 0.04f) {
-                val totalHeight = (energy * size.height).coerceAtLeast(6.dp.toPx())
-                val lowHeight = totalHeight.coerceAtMost(size.height * 0.55f)
-                val midHeight = (totalHeight - lowHeight).coerceAtLeast(0f).coerceAtMost(size.height * 0.25f)
+                val totalHeight = (energy * size.height).coerceAtLeast(idleHeightPx)
+                val lowHeight = totalHeight.coerceAtMost(maxLowHeight)
+                val midHeight = (totalHeight - lowHeight).coerceAtLeast(0f).coerceAtMost(maxMidHeight)
                 val highHeight = (totalHeight - lowHeight - midHeight).coerceAtLeast(0f)
 
                 var currentBottom = size.height
@@ -67,21 +75,21 @@ fun SpectrogramCanvas(
                     size = Size(barWidth, lowHeight),
                     cornerRadius = radius,
                 )
-                currentBottom -= (lowHeight + 2.dp.toPx())
+                currentBottom -= (lowHeight + segmentGapPx)
 
                 // Mid band (solar amber)
-                if (midHeight > 2.dp.toPx()) {
+                if (midHeight > segmentGapPx) {
                     drawRoundRect(
                         color = midColor,
                         topLeft = Offset(x, currentBottom - midHeight),
                         size = Size(barWidth, midHeight),
                         cornerRadius = radius,
                     )
-                    currentBottom -= (midHeight + 2.dp.toPx())
+                    currentBottom -= (midHeight + segmentGapPx)
                 }
 
                 // Peak band (coral red)
-                if (highHeight > 2.dp.toPx()) {
+                if (highHeight > segmentGapPx) {
                     drawRoundRect(
                         color = highColor,
                         topLeft = Offset(x, (currentBottom - highHeight).coerceAtLeast(0f)),
@@ -97,10 +105,10 @@ fun SpectrogramCanvas(
                     val peakY = (size.height - peak * size.height - capHeightPx)
                         .coerceIn(0f, size.height - capHeightPx)
                     drawRoundRect(
-                        color = if (peak > 0.78f) highColor else peakCapColor.copy(alpha = 0.85f),
+                        color = if (peak > 0.78f) highColor else peakCapDefault,
                         topLeft = Offset(x, peakY),
                         size = Size(barWidth, capHeightPx),
-                        cornerRadius = CornerRadius(capHeightPx / 2f, capHeightPx / 2f),
+                        cornerRadius = capRadius,
                     )
                 }
             }

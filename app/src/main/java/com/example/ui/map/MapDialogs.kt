@@ -60,7 +60,6 @@ import com.example.core.domain.util.ElevationProfile
 import com.example.core.domain.util.TrackStats
 import com.example.ui.theme.telemetryColors
 import java.io.File
-import java.util.Locale
 
 /** Multi-map MBTiles Archive Manager allowing import, switching, and deletion. */
 @Composable
@@ -154,7 +153,7 @@ fun OfflineMapManagerDialog(
                                     if (isActive) {
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = "Active map",
+                                            contentDescription = stringResource(R.string.cd_active_map),
                                             tint = MaterialTheme.telemetryColors.signalGood,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -168,8 +167,11 @@ fun OfflineMapManagerDialog(
                                             maxLines = 1,
                                         )
                                         Text(
-                                            text = formatBytes(entry.sizeBytes) +
-                                                if (isActive) " • Active" else if (isLoadable) " • Tap to load" else "",
+                                            text = formatBytes(entry.sizeBytes) + when {
+                                                isActive -> stringResource(R.string.map_archive_status_active)
+                                                isLoadable -> stringResource(R.string.map_archive_status_load)
+                                                else -> ""
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -180,7 +182,7 @@ fun OfflineMapManagerDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Delete ${entry.fileName}",
+                                            contentDescription = stringResource(R.string.cd_delete_archive_format, entry.fileName),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -331,6 +333,8 @@ fun TripStatsDialog(
     onDismiss: () -> Unit,
     trackProfile: ElevationProfile = ElevationProfile(),
     routeProfile: ElevationProfile = ElevationProfile(),
+    savedTripCount: Int = 0,
+    onOpenSavedTrips: (() -> Unit)? = null,
 ) {
     var showRouteProfile by remember(trackProfile.hasChartData, routeProfile.hasChartData) {
         mutableStateOf(!trackProfile.hasChartData && routeProfile.hasChartData)
@@ -396,6 +400,31 @@ fun TripStatsDialog(
                         useMetricUnits = useMetricUnits,
                     )
                 }
+
+                if (onOpenSavedTrips != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FilledTonalButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenSavedTrips()
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag(TestTags.MAP_SAVED_TRIPS_BUTTON),
+                    ) {
+                        Icon(Icons.Rounded.Route, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (savedTripCount > 0) {
+                                stringResource(R.string.map_action_saved_trips, savedTripCount)
+                            } else {
+                                stringResource(R.string.map_action_saved_trips_plain)
+                            },
+                        )
+                    }
+                }
             }
         },
         dismissButton = {
@@ -438,52 +467,5 @@ private fun StatRow(label: String, value: String) {
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-    }
-}
-
-internal fun formatDistance(meters: Double, useMetric: Boolean): String {
-    return if (useMetric) {
-        if (meters >= 1000.0) String.format(Locale.US, "%.2f km", meters / 1000.0)
-        else String.format(Locale.US, "%.0f m", meters)
-    } else {
-        val ft = CoordinateConverter.metersToFeet(meters)
-        if (ft >= 5280.0) String.format(Locale.US, "%.2f mi", ft / 5280.0)
-        else String.format(Locale.US, "%.0f ft", ft)
-    }
-}
-
-internal fun formatAltitude(meters: Double, useMetric: Boolean): String {
-    return if (useMetric) {
-        String.format(Locale.US, "%.0f m", meters)
-    } else {
-        String.format(Locale.US, "%.0f ft", CoordinateConverter.metersToFeet(meters))
-    }
-}
-
-internal fun formatSpeed(mps: Double, useMetric: Boolean): String {
-    return if (useMetric) {
-        String.format(Locale.US, "%.1f km/h", mps * 3.6)
-    } else {
-        String.format(Locale.US, "%.1f mph", mps * 2.23694)
-    }
-}
-
-internal fun formatDuration(millis: Long): String {
-    val totalSec = (millis / 1000L).coerceAtLeast(0L)
-    val hrs = totalSec / 3600L
-    val mins = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return if (hrs > 0L) {
-        String.format(Locale.US, "%dh %02dm", hrs, mins)
-    } else {
-        String.format(Locale.US, "%02dm %02ds", mins, secs)
-    }
-}
-
-private fun formatBytes(bytes: Long): String {
-    return when {
-        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-        bytes >= 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-        else -> "$bytes B"
     }
 }

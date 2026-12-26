@@ -254,6 +254,7 @@ class Milestone5FeaturesTest {
                 OffStackDatabase.MIGRATION_2_3,
                 OffStackDatabase.MIGRATION_3_4,
                 OffStackDatabase.MIGRATION_4_5,
+                OffStackDatabase.MIGRATION_5_6,
             )
             .build()
         try {

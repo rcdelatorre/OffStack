@@ -29,6 +29,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -175,18 +176,19 @@ internal fun MapTopHud(
         }
 
         if (targetWp != null) {
-            val distMeters = CoordinateConverter.distanceMeters(
-                cameraLat,
-                cameraLon,
-                targetWp.latitude,
-                targetWp.longitude,
-            )
-            val bearing = CoordinateConverter.bearingDegrees(
-                cameraLat,
-                cameraLon,
-                targetWp.latitude,
-                targetWp.longitude,
-            )
+            val (distMeters, bearing) = remember(cameraLat, cameraLon, targetWp.latitude, targetWp.longitude) {
+                CoordinateConverter.distanceMeters(
+                    cameraLat,
+                    cameraLon,
+                    targetWp.latitude,
+                    targetWp.longitude,
+                ) to CoordinateConverter.bearingDegrees(
+                    cameraLat,
+                    cameraLon,
+                    targetWp.latitude,
+                    targetWp.longitude,
+                )
+            }
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.telemetryColors.thermalAlert.copy(alpha = 0.92f),
@@ -226,14 +228,14 @@ internal fun MapTopHud(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Route,
-                        contentDescription = "Trip statistics",
+                        contentDescription = stringResource(R.string.cd_trip_stats),
                         tint = MaterialTheme.telemetryColors.elevation,
                         modifier = Modifier.size(16.dp),
                     )
                     val distLabel = formatDistance(uiState.trackStats.totalDistanceMeters, uiState.useMetricUnits)
                     val gainLabel = "+${formatAltitude(uiState.trackStats.elevationGainMeters, uiState.useMetricUnits)}"
                     Text(
-                        text = "$distLabel • $gainLabel • ${uiState.trackStats.pointCount} pts",
+                        text = stringResource(R.string.map_trip_chip_format, distLabel, gainLabel, uiState.trackStats.pointCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -242,11 +244,14 @@ internal fun MapTopHud(
         }
 
         if (uiState.currentFix != null) {
-            val formattedCoords = TelemetryFormatters.formatCoordinates(
-                uiState.currentFix.latitude,
-                uiState.currentFix.longitude,
-                uiState.coordinateFormat,
-            )
+            val fix = uiState.currentFix
+            val formattedCoords = remember(fix.latitude, fix.longitude, uiState.coordinateFormat) {
+                TelemetryFormatters.formatCoordinates(
+                    fix.latitude,
+                    fix.longitude,
+                    uiState.coordinateFormat,
+                )
+            }
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
@@ -267,7 +272,7 @@ internal fun MapTopHud(
                         )
                         Text(
                             text = "z${String.format(Locale.US, "%.1f", uiState.zoomLevel)}" +
-                                (uiState.activeMbtiles?.let { " • ${it.archiveName}" } ?: " • Tactical Grid"),
+                                (uiState.activeMbtiles?.let { " • ${it.archiveName}" } ?: stringResource(R.string.map_layer_tactical_grid)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -318,13 +323,14 @@ internal fun MapSideControls(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val trackPermRequiredMsg = stringResource(R.string.map_track_permission_required)
         SmallFloatingActionButton(
             onClick = { onAdjustZoom(1.0) },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag(TestTags.MAP_ZOOM_IN_BUTTON),
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Zoom in")
+            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_zoom_in))
         }
 
         SmallFloatingActionButton(
@@ -333,7 +339,7 @@ internal fun MapSideControls(
             contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag(TestTags.MAP_ZOOM_OUT_BUTTON),
         ) {
-            Icon(Icons.Rounded.Remove, contentDescription = "Zoom out")
+            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.cd_zoom_out))
         }
 
         SmallFloatingActionButton(
@@ -350,7 +356,7 @@ internal fun MapSideControls(
             },
             modifier = Modifier.testTag(TestTags.MAP_RECENTER_BUTTON),
         ) {
-            Icon(Icons.Rounded.MyLocation, contentDescription = "Recenter on GNSS fix")
+            Icon(Icons.Rounded.MyLocation, contentDescription = stringResource(R.string.cd_recenter_gnss))
         }
 
         SmallFloatingActionButton(
@@ -358,7 +364,7 @@ internal fun MapSideControls(
                 when {
                     uiState.isBackgroundLogging -> onToggleBackgroundLogging(false)
                     uiState.gnssStatus == GnssStatus.NO_PERMISSION ->
-                        onShowMessage("Grant location permission before starting track logging")
+                        onShowMessage(trackPermRequiredMsg)
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
                         onToggleBackgroundLogging(true)
                     else -> onToggleBackgroundLogging(false)
@@ -378,11 +384,9 @@ internal fun MapSideControls(
         ) {
             Icon(
                 imageVector = if (uiState.isBackgroundLogging) Icons.Rounded.StopCircle else Icons.Rounded.Route,
-                contentDescription = if (uiState.isBackgroundLogging) {
-                    "Stop background track logging"
-                } else {
-                    "Start background track logging"
-                },
+                contentDescription = stringResource(
+                    if (uiState.isBackgroundLogging) R.string.cd_stop_track_logging else R.string.cd_start_track_logging,
+                ),
             )
         }
 
@@ -392,7 +396,7 @@ internal fun MapSideControls(
             contentColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier.testTag(TestTags.MAP_COORD_ENTRY_BUTTON),
         ) {
-            Icon(Icons.Rounded.EditLocationAlt, contentDescription = "Enter coordinates")
+            Icon(Icons.Rounded.EditLocationAlt, contentDescription = stringResource(R.string.cd_enter_coordinates))
         }
     }
 }

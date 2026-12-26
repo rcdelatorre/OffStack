@@ -8,6 +8,7 @@ import com.example.core.domain.model.ChecklistItem
 import com.example.core.domain.model.DeliveryStatus
 import com.example.core.domain.model.DispatchMessage
 import com.example.core.domain.model.FieldWaypoint
+import com.example.core.domain.model.SavedTrip
 import com.example.core.domain.model.SensorLogEntry
 import com.example.core.domain.model.TrackPoint
 import com.example.core.domain.model.WaypointCategory
@@ -82,6 +83,20 @@ data class ChecklistItemEntity(
     val category: String = ChecklistCategory.ESSENTIALS.name,
     val isChecked: Boolean = false,
     val createdAtMillis: Long,
+)
+
+/** Room entity storing archived named GPS trips independently of live `track_points`. */
+@Entity(tableName = "saved_trips")
+data class SavedTripEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val note: String = "",
+    val createdAtMillis: Long,
+    val pointCount: Int,
+    val totalDistanceMeters: Double,
+    val elapsedMillis: Long,
+    val elevationGainMeters: Double,
+    val pointsJson: String,
 )
 
 // Explicit mappers keep Room entities completely decoupled from UI & domain layers.
@@ -204,4 +219,28 @@ fun ChecklistItem.toEntity(): ChecklistItemEntity = ChecklistItemEntity(
     category = category.name,
     isChecked = isChecked,
     createdAtMillis = createdAtMillis,
+)
+
+fun SavedTripEntity.toDomain(): SavedTrip = SavedTrip(
+    id = id,
+    name = name,
+    note = note,
+    createdAtMillis = createdAtMillis,
+    pointCount = pointCount,
+    totalDistanceMeters = totalDistanceMeters,
+    elapsedMillis = elapsedMillis,
+    elevationGainMeters = elevationGainMeters,
+    pointsJson = pointsJson,
+)
+
+fun SavedTrip.toEntity(): SavedTripEntity = SavedTripEntity(
+    id = id,
+    name = name,
+    note = note,
+    createdAtMillis = createdAtMillis,
+    pointCount = pointCount,
+    totalDistanceMeters = totalDistanceMeters,
+    elapsedMillis = elapsedMillis,
+    elevationGainMeters = elevationGainMeters,
+    pointsJson = pointsJson,
 )

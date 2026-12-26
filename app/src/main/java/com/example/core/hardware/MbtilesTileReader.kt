@@ -29,12 +29,16 @@ class MbtilesTileReader private constructor(
     val metadata: MbtilesMetadata,
 ) : Closeable {
 
+    @Volatile
+    private var isClosed = false
+
     private val tileCache = object : LruCache<String, Bitmap>(MAX_CACHE_BYTES) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
     /** Loads a raster tile at XYZ coordinates or returns `null` when absent. */
     fun getTile(zoom: Int, x: Int, y: Int): Bitmap? {
+        if (isClosed) return null
         if (zoom !in metadata.minZoom..metadata.maxZoom) return null
         val maxIndex = (1 shl zoom) - 1
         if (x !in 0..maxIndex || y !in 0..maxIndex) return null
@@ -46,6 +50,7 @@ class MbtilesTileReader private constructor(
 
         val tmsRow = maxIndex - y
         val blob = runCatching {
+            if (isClosed || !database.isOpen) return null
             database.rawQuery(
                 "SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ? LIMIT 1",
                 arrayOf(zoom.toString(), x.toString(), tmsRow.toString()),
@@ -60,6 +65,7 @@ class MbtilesTileReader private constructor(
             BitmapFactory.decodeByteArray(blob, 0, blob.size)
         }.getOrNull() ?: return null
 
+        if (isClosed) return null
         tileCache.put(key, bitmap)
         return bitmap
     }
@@ -85,6 +91,7 @@ class MbtilesTileReader private constructor(
     }
 
     override fun close() {
+        isClosed = true
         tileCache.evictAll()
         runCatching { database.close() }
     }

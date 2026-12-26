@@ -83,3 +83,17 @@ data class TrackPoint(
     val accuracyMeters: Float,
     val timestampMillis: Long,
 )
+
+/** Archived named trip snapshot saved independently of the live recorded track. */
+data class SavedTrip(
+    val id: Long = 0L,
+    val name: String,
+    val note: String = "",
+    val createdAtMillis: Long,
+    val pointCount: Int,
+    val totalDistanceMeters: Double,
+    val elapsedMillis: Long,
+    val elevationGainMeters: Double,
+    val pointsJson: String,
+)
+

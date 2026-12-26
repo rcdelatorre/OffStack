@@ -7,6 +7,7 @@ import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Pure Kotlin digital signal processing primitives for sensor smoothing and
@@ -14,6 +15,56 @@ import kotlin.math.sqrt
  * functions fast, deterministic, and easy to unit-test on the JVM.
  */
 object SignalProcessing {
+
+    private class FftTables(val size: Int) {
+        val hannWindow = DoubleArray(size) { i ->
+            0.5 * (1.0 - cos((2.0 * PI * i) / (size - 1)))
+        }
+        val stageCos: DoubleArray
+        val stageSin: DoubleArray
+
+        init {
+            var stageCount = 0
+            var len = 2
+            while (len <= size) {
+                stageCount++
+                len = len shl 1
+            }
+            stageCos = DoubleArray(stageCount)
+            stageSin = DoubleArray(stageCount)
+            var idx = 0
+            len = 2
+            while (len <= size) {
+                val angle = -2.0 * PI / len
+                stageCos[idx] = cos(angle)
+                stageSin[idx] = sin(angle)
+                idx++
+                len = len shl 1
+            }
+        }
+    }
+
+    private class FftScratch {
+        var real = DoubleArray(0)
+        var imag = DoubleArray(0)
+        var magnitudes = DoubleArray(0)
+
+        fun ensureSize(fftSize: Int) {
+            if (real.size != fftSize) {
+                real = DoubleArray(fftSize)
+                imag = DoubleArray(fftSize)
+                magnitudes = DoubleArray(fftSize / 2)
+            } else {
+                imag.fill(0.0)
+            }
+        }
+    }
+
+    private val tablesCache = ConcurrentHashMap<Int, FftTables>()
+    private val scratchLocal = ThreadLocal.withInitial { FftScratch() }
+
+    private fun tablesFor(fftSize: Int): FftTables =
+        tablesCache.getOrPut(fftSize) { FftTables(fftSize) }
 
     /**
      * Exponential low-pass filter that suppresses high-frequency IMU jitter
@@ -88,19 +139,22 @@ object SignalProcessing {
             )
         }
 
-        val real = DoubleArray(fftSize)
-        val imag = DoubleArray(fftSize)
+        val tables = tablesFor(fftSize)
+        val scratch = scratchLocal.get() ?: FftScratch()
+        scratch.ensureSize(fftSize)
+        val real = scratch.real
+        val imag = scratch.imag
+        val window = tables.hannWindow
 
         for (i in 0 until fftSize) {
-            val hannWindow = 0.5 * (1.0 - cos((2.0 * PI * i) / (fftSize - 1)))
             val scaled = ((samples[i] / 32768.0) * gainMultiplier).coerceIn(-1.0, 1.0)
-            real[i] = scaled * hannWindow
+            real[i] = scaled * window[i]
         }
 
-        fftInPlace(real, imag)
+        fftInPlace(real, imag, tables)
 
         val halfSize = fftSize / 2
-        val magnitudes = DoubleArray(halfSize)
+        val magnitudes = scratch.magnitudes
         var peakBin = 1
         var peakMag = 0.0
 
@@ -169,8 +223,8 @@ object SignalProcessing {
         }
     }
 
-    /** Iterative radix-2 Cooley-Tukey FFT operating in place. */
-    private fun fftInPlace(real: DoubleArray, imag: DoubleArray) {
+    /** Iterative radix-2 Cooley-Tukey FFT operating in place using cached twiddle factors. */
+    private fun fftInPlace(real: DoubleArray, imag: DoubleArray, tables: FftTables) {
         val n = real.size
         var j = 0
 
@@ -194,26 +248,27 @@ object SignalProcessing {
         }
 
         var len = 2
+        var stageIdx = 0
         while (len <= n) {
-            val angle = -2.0 * PI / len
-            val wLenReal = cos(angle)
-            val wLenImag = sin(angle)
+            val wLenReal = tables.stageCos[stageIdx]
+            val wLenImag = tables.stageSin[stageIdx]
+            val halfLen = len / 2
 
             var i = 0
             while (i < n) {
                 var wReal = 1.0
                 var wImag = 0.0
 
-                for (k in 0 until len / 2) {
+                for (k in 0 until halfLen) {
                     val uReal = real[i + k]
                     val uImag = imag[i + k]
-                    val vReal = real[i + k + len / 2] * wReal - imag[i + k + len / 2] * wImag
-                    val vImag = real[i + k + len / 2] * wImag + imag[i + k + len / 2] * wReal
+                    val vReal = real[i + k + halfLen] * wReal - imag[i + k + halfLen] * wImag
+                    val vImag = real[i + k + halfLen] * wImag + imag[i + k + halfLen] * wReal
 
                     real[i + k] = uReal + vReal
                     imag[i + k] = uImag + vImag
-                    real[i + k + len / 2] = uReal - vReal
-                    imag[i + k + len / 2] = uImag - vImag
+                    real[i + k + halfLen] = uReal - vReal
+                    imag[i + k + halfLen] = uImag - vImag
 
                     val nextWReal = wReal * wLenReal - wImag * wLenImag
                     wImag = wReal * wLenImag + wImag * wLenReal
@@ -223,6 +278,7 @@ object SignalProcessing {
                 i += len
             }
 
+            stageIdx++
             len = len shl 1
         }
     }

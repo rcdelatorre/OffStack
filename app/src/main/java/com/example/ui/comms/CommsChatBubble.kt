@@ -125,7 +125,7 @@ internal fun ChatBubble(
                     )
                     geoPin.altitudeMeters?.let { alt ->
                         Text(
-                            text = "Altitude: ${alt.toInt()} m",
+                            text = stringResource(R.string.comms_pin_altitude_format, alt.toInt()),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -250,7 +250,7 @@ internal fun ChatBubble(
                     DeliveryStatus.DELIVERED -> {
                         Icon(
                             imageVector = Icons.Rounded.DoneAll,
-                            contentDescription = "Delivered",
+                            contentDescription = stringResource(R.string.cd_message_delivered),
                             tint = MaterialTheme.telemetryColors.signalGood,
                             modifier = Modifier.size(14.dp),
                         )
@@ -259,7 +259,7 @@ internal fun ChatBubble(
                     DeliveryStatus.SENT -> {
                         Icon(
                             imageVector = Icons.Rounded.Done,
-                            contentDescription = "Sent",
+                            contentDescription = stringResource(R.string.cd_message_sent),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp),
                         )
@@ -286,7 +286,7 @@ internal fun ChatBubble(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
-                                contentDescription = "Retry send over P2P link",
+                                contentDescription = stringResource(R.string.cd_retry_send_p2p),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp),
                             )

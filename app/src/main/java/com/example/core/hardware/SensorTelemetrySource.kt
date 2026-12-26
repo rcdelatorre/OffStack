@@ -9,20 +9,27 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.HandlerThread
 import com.example.core.domain.model.ElevationSource
 import com.example.core.domain.model.HardwareSensorInfo
 import com.example.core.domain.model.SensorTelemetry
 import com.example.core.domain.model.TemperatureSource
 import com.example.core.domain.util.SignalProcessing
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.shareIn
 
 /**
  * Streams real environmental and inertial telemetry from Android's [SensorManager].
- * Missing sensors are represented explicitly as `null` rather than simulated.
- * When no dedicated ambient thermometer is installed, device battery thermal
- * data is surfaced and explicitly labeled via [TemperatureSource.BATTERY_THERMAL].
+ * Uses a single shared background [HandlerThread] stream so concurrent observers
+ * (e.g. during tab crossfades) never register duplicate hardware listeners or block
+ * the main thread. Missing sensors are represented explicitly as `null`.
  */
 class SensorTelemetrySource(private val context: Context) {
 
@@ -35,8 +42,23 @@ class SensorTelemetrySource(private val context: Context) {
     private val rotationSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     private val accelerometerSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    /** Observes live hardware telemetry while the collector remains active. */
-    fun observeTelemetry(): Flow<SensorTelemetry> = callbackFlow {
+    private val sharedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val sharedTelemetryFlow: Flow<SensorTelemetry> by lazy {
+        createRawTelemetryFlow().shareIn(
+            scope = sharedScope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0L, replayExpirationMillis = 0L),
+            replay = 1,
+        )
+    }
+
+    /** Observes live hardware telemetry while at least one collector remains active. */
+    fun observeTelemetry(): Flow<SensorTelemetry> = sharedTelemetryFlow
+
+    private fun createRawTelemetryFlow(): Flow<SensorTelemetry> = callbackFlow {
+        val sensorThread = HandlerThread("OffStackSensors").apply { start() }
+        val sensorHandler = Handler(sensorThread.looper)
+
         var elevationMeters: Float? = null
         var pressureHpa: Float? = null
         var temperatureCelsius: Float? = null
@@ -61,7 +83,7 @@ class SensorTelemetrySource(private val context: Context) {
             var delta = normalizedIncoming - previous
             if (delta > 180f) delta -= 360f
             if (delta < -180f) delta += 360f
-            return (previous + 0.2f * delta + 360f) % 360f
+            return (previous + 0.25f * delta + 360f) % 360f
         }
 
         fun emitSnapshot(force: Boolean = false) {
@@ -105,10 +127,19 @@ class SensorTelemetrySource(private val context: Context) {
                     }
                 }
             }.also { receiver ->
-                val stickyIntent = context.registerReceiver(
-                    receiver,
-                    IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-                )
+                val stickyIntent = runCatching {
+                    context.registerReceiver(
+                        receiver,
+                        IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                        null,
+                        sensorHandler,
+                    )
+                }.getOrElse {
+                    context.registerReceiver(
+                        receiver,
+                        IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+                    )
+                }
                 val initialTenths = stickyIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
                     ?: Int.MIN_VALUE
                 if (initialTenths != Int.MIN_VALUE) {
@@ -171,8 +202,8 @@ class SensorTelemetrySource(private val context: Context) {
                         val rawPitch = Math.toDegrees(orientationAngles[1].toDouble()).toFloat()
                         val rawRoll = Math.toDegrees(orientationAngles[2].toDouble()).toFloat()
                         azimuthDeg = smoothAzimuth(azimuthDeg, rawAzimuth)
-                        pitchDeg = SignalProcessing.lowPassFilter(pitchDeg, rawPitch)
-                        rollDeg = SignalProcessing.lowPassFilter(rollDeg, rawRoll)
+                        pitchDeg = SignalProcessing.lowPassFilter(pitchDeg, rawPitch, alpha = ATTITUDE_LPF_ALPHA)
+                        rollDeg = SignalProcessing.lowPassFilter(rollDeg, rawRoll, alpha = ATTITUDE_LPF_ALPHA)
                     }
 
                     Sensor.TYPE_ACCELEROMETER -> {
@@ -185,8 +216,8 @@ class SensorTelemetrySource(private val context: Context) {
                                 event.values[1],
                                 event.values[2],
                             )
-                            pitchDeg = SignalProcessing.lowPassFilter(pitchDeg, rawPitch)
-                            rollDeg = SignalProcessing.lowPassFilter(rollDeg, rawRoll)
+                            pitchDeg = SignalProcessing.lowPassFilter(pitchDeg, rawPitch, alpha = ATTITUDE_LPF_ALPHA)
+                            rollDeg = SignalProcessing.lowPassFilter(rollDeg, rawRoll, alpha = ATTITUDE_LPF_ALPHA)
 
                             if (hasMagnetSample && SensorManager.getRotationMatrix(rotationMatrix, null, lastAccel, lastMagnet)) {
                                 SensorManager.getOrientation(rotationMatrix, orientationAngles)
@@ -205,15 +236,16 @@ class SensorTelemetrySource(private val context: Context) {
             }
         }
 
-        // Register available sensors with UI-appropriate sampling to conserve field battery.
-        val sampling = SensorManager.SENSOR_DELAY_UI
-        pressureSensor?.let { sensorManager.registerListener(listener, it, sampling) }
-        ambientTempSensor?.let { sensorManager.registerListener(listener, it, sampling) }
-        magnetSensor?.let { sensorManager.registerListener(listener, it, sampling) }
-        lightSensor?.let { sensorManager.registerListener(listener, it, sampling) }
-        rotationSensor?.let { sensorManager.registerListener(listener, it, sampling) }
+        // Fast sampling for inertial attitude/heading; UI-appropriate cadence for slow environmental probes.
+        val envSampling = SensorManager.SENSOR_DELAY_UI
+        val attitudeSampling = SensorManager.SENSOR_DELAY_GAME
+        pressureSensor?.let { sensorManager.registerListener(listener, it, envSampling, sensorHandler) }
+        ambientTempSensor?.let { sensorManager.registerListener(listener, it, envSampling, sensorHandler) }
+        magnetSensor?.let { sensorManager.registerListener(listener, it, envSampling, sensorHandler) }
+        lightSensor?.let { sensorManager.registerListener(listener, it, envSampling, sensorHandler) }
+        rotationSensor?.let { sensorManager.registerListener(listener, it, attitudeSampling, sensorHandler) }
         if (rotationSensor == null) {
-            accelerometerSensor?.let { sensorManager.registerListener(listener, it, sampling) }
+            accelerometerSensor?.let { sensorManager.registerListener(listener, it, attitudeSampling, sensorHandler) }
         }
 
         // Emit initial availability snapshot immediately so UI renders accurate badges.
@@ -224,6 +256,7 @@ class SensorTelemetrySource(private val context: Context) {
             batteryReceiver?.let { receiver ->
                 runCatching { context.unregisterReceiver(receiver) }
             }
+            runCatching { sensorThread.quitSafely() }
         }
     }
 
@@ -244,6 +277,7 @@ class SensorTelemetrySource(private val context: Context) {
     }
 
     companion object {
-        private const val MIN_EMIT_INTERVAL_MS = 120L
+        private const val MIN_EMIT_INTERVAL_MS = 33L
+        private const val ATTITUDE_LPF_ALPHA = 0.28f
     }
 }

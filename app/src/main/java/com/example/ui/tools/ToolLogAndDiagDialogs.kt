@@ -174,21 +174,35 @@ fun LogbookToolDialog(
                             )
                             summary.elevationMeters?.let { r ->
                                 Text(
-                                    text = "Elev ${TelemetryFormatters.formatElevation(r.min, metricUnits)} – ${TelemetryFormatters.formatElevation(r.max, metricUnits)} (avg ${TelemetryFormatters.formatElevation(r.avg, metricUnits)})",
+                                    text = stringResource(
+                                        R.string.logbook_summary_elev_format,
+                                        TelemetryFormatters.formatElevation(r.min, metricUnits),
+                                        TelemetryFormatters.formatElevation(r.max, metricUnits),
+                                        TelemetryFormatters.formatElevation(r.avg, metricUnits),
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             summary.temperatureCelsius?.let { r ->
                                 Text(
-                                    text = "Temp ${TelemetryFormatters.formatTemperature(r.min, metricUnits)} – ${TelemetryFormatters.formatTemperature(r.max, metricUnits)} (avg ${TelemetryFormatters.formatTemperature(r.avg, metricUnits)})",
+                                    text = stringResource(
+                                        R.string.logbook_summary_temp_format,
+                                        TelemetryFormatters.formatTemperature(r.min, metricUnits),
+                                        TelemetryFormatters.formatTemperature(r.max, metricUnits),
+                                        TelemetryFormatters.formatTemperature(r.avg, metricUnits),
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                             summary.emfUt?.let { r ->
                                 Text(
-                                    text = "EMF avg ${TelemetryFormatters.formatEmf(r.avg)} • max ${TelemetryFormatters.formatEmf(r.max)} μT",
+                                    text = stringResource(
+                                        R.string.logbook_summary_emf_format,
+                                        TelemetryFormatters.formatEmf(r.avg),
+                                        TelemetryFormatters.formatEmf(r.max),
+                                    ),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -264,12 +278,22 @@ fun LogbookToolDialog(
                                             )
                                             Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = "Elev ${TelemetryFormatters.formatElevation(entry.elevationMeters, metricUnits)} • Temp ${TelemetryFormatters.formatTemperature(entry.temperatureCelsius, metricUnits)} • EMF ${TelemetryFormatters.formatEmf(entry.magneticFieldUt)} μT",
+                                                text = stringResource(
+                                                    R.string.logbook_entry_readings_format,
+                                                    TelemetryFormatters.formatElevation(entry.elevationMeters, metricUnits),
+                                                    TelemetryFormatters.formatTemperature(entry.temperatureCelsius, metricUnits),
+                                                    TelemetryFormatters.formatEmf(entry.magneticFieldUt),
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                             )
                                             Text(
-                                                text = "Tilt P:${TelemetryFormatters.formatAngle(entry.pitchDegrees)} R:${TelemetryFormatters.formatAngle(entry.rollDegrees)} • Lux ${TelemetryFormatters.formatLux(entry.illuminanceLux)}",
+                                                text = stringResource(
+                                                    R.string.logbook_entry_tilt_lux_format,
+                                                    TelemetryFormatters.formatAngle(entry.pitchDegrees),
+                                                    TelemetryFormatters.formatAngle(entry.rollDegrees),
+                                                    TelemetryFormatters.formatLux(entry.illuminanceLux),
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )

@@ -41,6 +41,7 @@ import com.example.R
 import com.example.core.common.TelemetryFormatters
 import com.example.core.common.TestTags
 import com.example.core.domain.model.ElevationSource
+import com.example.core.domain.model.GnssFix
 import com.example.core.domain.model.TemperatureSource
 import com.example.core.domain.util.MagneticDeclinationHelper
 import com.example.ui.components.IconBadge
@@ -64,6 +65,7 @@ fun SensorsScreen(
     onShowMessage: (String) -> Unit,
     onConsumeFeedback: () -> Unit,
     onToggleTrueNorth: () -> Unit = {},
+    currentFix: GnssFix? = null,
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(uiState.lastSnapshotFeedback) {
@@ -372,6 +374,8 @@ fun SensorsScreen(
             }
         }
 
+        SolarEphemerisCard(currentFix = currentFix)
+
         Spacer(modifier = Modifier.height(8.dp))
     }
 
@@ -422,7 +426,7 @@ private fun SensorMetricTile(
                 if (trailingActionIcon != null) {
                     Icon(
                         imageVector = trailingActionIcon,
-                        contentDescription = "Calibrate QNH pressure",
+                        contentDescription = stringResource(R.string.cd_calibrate_qnh),
                         tint = accent,
                         modifier = Modifier.size(16.dp),
                     )

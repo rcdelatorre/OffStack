@@ -153,7 +153,7 @@ internal fun MeshStatusHeader(
             ) {
                 Icon(
                     imageVector = if (uiState.isEncrypted) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                    contentDescription = "Configure callsign and encryption",
+                    contentDescription = stringResource(R.string.cd_configure_identity),
                     tint = if (uiState.isEncrypted) {
                         MaterialTheme.telemetryColors.signalGood
                     } else {
@@ -166,7 +166,7 @@ internal fun MeshStatusHeader(
                 IconButton(onClick = onDisconnectPeer) {
                     Icon(
                         imageVector = Icons.Rounded.LinkOff,
-                        contentDescription = "Disconnect peer link",
+                        contentDescription = stringResource(R.string.cd_disconnect_peer),
                         tint = MaterialTheme.telemetryColors.thermalAlert,
                     )
                 }
@@ -415,7 +415,7 @@ internal fun MeshComposerBar(
         ) {
             Icon(
                 imageVector = Icons.Rounded.LocationOn,
-                contentDescription = "Share live GPS pin",
+                contentDescription = stringResource(R.string.cd_share_live_pin),
                 tint = if (hasGnssFix) {
                     MaterialTheme.telemetryColors.signalGood
                 } else {

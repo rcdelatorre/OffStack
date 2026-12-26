@@ -1,5 +1,8 @@
 package com.example.ui.sensors
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -22,10 +26,12 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.common.TelemetryFormatters
 import com.example.ui.theme.telemetryColors
+import kotlin.math.roundToInt
 
 /**
  * Circular artificial-horizon inclinometer gauge rendered on Compose [Canvas]
- * so pitch/roll updates animate smoothly without triggering layout passes.
+ * with draw-phase spring interpolation so pitch/roll updates run at the
+ * display's full refresh rate without triggering layout or recomposition.
  */
 @Composable
 fun VehicleLevelGauge(
@@ -41,10 +47,31 @@ fun VehicleLevelGauge(
     val centerCutoutColor = MaterialTheme.colorScheme.surface
     val bgColor = MaterialTheme.colorScheme.surfaceContainerHighest
 
+    val animatedPitchState = animateFloatAsState(
+        targetValue = pitchDegrees.coerceIn(-45f, 45f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "gauge_pitch",
+    )
+    val animatedRollState = animateFloatAsState(
+        targetValue = rollDegrees.coerceIn(-60f, 60f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "gauge_roll",
+    )
+
+    val roundedPitch = pitchDegrees.roundToInt()
+    val roundedRoll = rollDegrees.roundToInt()
+    val pitchText = remember(roundedPitch) { TelemetryFormatters.formatAngle(roundedPitch.toFloat()) }
+    val rollText = remember(roundedRoll) { TelemetryFormatters.formatAngle(roundedRoll.toFloat()) }
     val gaugeDesc = stringResource(
         id = R.string.cd_level_gauge,
-        TelemetryFormatters.formatAngle(pitchDegrees),
-        TelemetryFormatters.formatAngle(rollDegrees),
+        pitchText,
+        rollText,
     )
 
     Box(
@@ -58,9 +85,9 @@ fun VehicleLevelGauge(
             val width = size.width
             val height = size.height
             val center = Offset(width / 2f, height / 2f)
-            val pitchOffsetPx = (pitchDegrees.coerceIn(-45f, 45f) / 45f) * (height * 0.38f)
+            val pitchOffsetPx = (animatedPitchState.value / 45f) * (height * 0.38f)
 
-            rotate(degrees = -rollDegrees.coerceIn(-60f, 60f), pivot = center) {
+            rotate(degrees = -animatedRollState.value, pivot = center) {
                 // Upper sky hemisphere
                 drawRect(
                     color = skyColor,

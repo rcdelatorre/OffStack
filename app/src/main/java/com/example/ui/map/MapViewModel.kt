@@ -6,21 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.common.AppResult
 import com.example.core.data.preferences.OffStackPreferences
 import com.example.core.data.repository.FieldDataRepository
-import com.example.core.domain.model.CoordinateFormat
 import com.example.core.domain.model.FieldWaypoint
-import com.example.core.domain.model.GnssFix
-import com.example.core.domain.model.GnssStatus
-import com.example.core.domain.model.GpxRoutePoint
 import com.example.core.domain.model.MapArchiveEntry
-import com.example.core.domain.model.OfflineMapInfo
-import com.example.core.domain.model.TrackPoint
+import com.example.core.domain.model.SavedTrip
 import com.example.core.domain.model.WaypointCategory
+import com.example.core.domain.util.DeclinationCache
 import com.example.core.domain.util.FieldExportCodec
 import com.example.core.domain.util.GpxRouteParser
-import com.example.core.domain.util.MagneticDeclinationHelper
 import com.example.core.domain.util.TrackStatsCalculator
 import com.example.core.hardware.LocationSource
-import com.example.core.hardware.MbtilesMetadata
 import com.example.core.hardware.SensorTelemetrySource
 import com.example.core.hardware.StorageInspector
 import com.example.core.service.FieldLoggingService
@@ -36,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import kotlin.math.abs
 
 /**
  * Streams real GNSS fixes from [LocationSource], live compass heading from
@@ -55,83 +50,80 @@ class MapViewModel(
     private val permissionTick = MutableStateFlow(0)
     private val localDialogState = MutableStateFlow(LocalMapState())
     private val archiveController = MapArchiveController(storageInspector)
-
-    private data class LocalMapState(
-        val offlineMapInfo: OfflineMapInfo = OfflineMapInfo("", emptyList()),
-        val activeMbtiles: MbtilesMetadata? = null,
-        val importedRoutePoints: List<GpxRoutePoint> = emptyList(),
-        val targetWaypointId: Long? = null,
-        val zoomLevel: Double = MapUiState.DEFAULT_ZOOM,
-        val panCenterLat: Double? = null,
-        val panCenterLon: Double? = null,
-        val followGnss: Boolean = true,
-        val showSetupDialog: Boolean = false,
-        val showAddWaypointDialog: Boolean = false,
-        val showCoordEntryDialog: Boolean = false,
-        val showTripStatsDialog: Boolean = false,
-        val showWaypointsSheet: Boolean = false,
-        val feedbackMessage: String? = null,
-    )
+    private val tripsController = MapTripsController(repository)
+    private val declinationCache = DeclinationCache()
 
     private val locationFlow = combine(
         permissionTick,
         preferences.preferencesFlow.map { it.gpsOnlyMode }.distinctUntilChanged(),
     ) { _, gpsOnly -> gpsOnly }.flatMapLatest { gpsOnly -> locationSource.observeLocation(gpsOnly) }
 
-    private val headingFlow = sensorSource?.observeTelemetry()?.map { it.azimuthDegrees }
+    private val headingFlow = sensorSource?.observeTelemetry()
+        ?.map { it.azimuthDegrees }
+        ?.distinctUntilChanged { old, new ->
+            abs(((new - old + 540f) % 360f) - 180f) < 0.2f
+        }
         ?: MutableStateFlow(0f)
+
+    private val trackMetricsFlow = repository.observeTrackPoints()
+        .distinctUntilChanged()
+        .map { pts ->
+            TrackMetrics(
+                points = pts,
+                stats = TrackStatsCalculator.compute(pts),
+                profile = TrackStatsCalculator.computeTrackElevationProfile(pts),
+            )
+        }
+
+    private val routeProfileFlow = localDialogState
+        .map { it.importedRoutePoints }
+        .distinctUntilChanged()
+        .map { TrackStatsCalculator.computeRouteElevationProfile(it) }
+
+    private val mapPrefsFlow = preferences.preferencesFlow
+        .map { MapPrefs(it.useMetricUnits, it.useTrueNorth, it.coordinateFormat) }
+        .distinctUntilChanged()
 
     private val baseDataFlow = combine(
         locationFlow,
         headingFlow,
-        repository.observeWaypoints(),
-        repository.observeTrackPoints(),
-        preferences.preferencesFlow,
-    ) { locPair, heading, waypoints, trackPoints, prefs ->
-        BaseMapData(locPair, heading, waypoints, trackPoints, prefs.useMetricUnits, prefs.useTrueNorth, prefs.coordinateFormat)
+        repository.observeWaypoints().distinctUntilChanged(),
+        trackMetricsFlow,
+        mapPrefsFlow,
+    ) { locPair, heading, waypoints, trackMetrics, prefs ->
+        BaseMapData(locPair, heading, waypoints, trackMetrics, prefs)
     }
 
-    private data class BaseMapData(
-        val locPair: Pair<GnssStatus, GnssFix?>,
-        val heading: Float,
-        val waypoints: List<FieldWaypoint>,
-        val trackPoints: List<TrackPoint>,
-        val useMetricUnits: Boolean,
-        val useTrueNorth: Boolean,
-        val coordinateFormat: CoordinateFormat,
-    )
+    private val tripsCombinedFlow = combine(tripsController.savedTrips, tripsController.overlay) { trips, overlay ->
+        trips to overlay
+    }
 
     val uiState: StateFlow<MapUiState> = combine(
         baseDataFlow,
         FieldLoggingService.isRunning,
         localDialogState,
-    ) { base, isLogging, local ->
+        tripsCombinedFlow,
+        routeProfileFlow,
+    ) { base, isLogging, local, (savedTrips, overlay), routeProfile ->
         val (status, fix) = base.locPair
-        val validTargetId = local.targetWaypointId?.takeIf { id ->
-            base.waypoints.any { it.id == id }
-        }
-        val declination = fix?.let {
-            MagneticDeclinationHelper.computeDeclinationDegrees(
-                latitude = it.latitude,
-                longitude = it.longitude,
-                altitudeMeters = it.altitudeMeters,
-                timeMillis = it.timestampMillis,
-            )
-        }
-
+        val validTargetId = local.targetWaypointId?.takeIf { id -> base.waypoints.any { it.id == id } }
         MapUiState(
             gnssStatus = status,
             currentFix = fix,
             headingDegrees = base.heading,
-            declinationDegrees = declination,
-            useTrueNorth = base.useTrueNorth,
+            declinationDegrees = declinationCache.resolve(fix),
+            useTrueNorth = base.prefs.useTrueNorth,
             waypoints = base.waypoints,
             targetWaypointId = validTargetId,
             importedRoutePoints = local.importedRoutePoints,
-            trackPoints = base.trackPoints,
-            trackStats = TrackStatsCalculator.compute(base.trackPoints),
-            trackElevationProfile = TrackStatsCalculator.computeTrackElevationProfile(base.trackPoints),
-            routeElevationProfile = TrackStatsCalculator.computeRouteElevationProfile(local.importedRoutePoints),
+            trackPoints = base.trackMetrics.points,
+            savedTrips = savedTrips,
+            activeTripOverlayId = overlay.tripId,
+            activeTripOverlayName = overlay.tripName,
+            activeTripOverlayPoints = overlay.points,
+            trackStats = base.trackMetrics.stats,
+            trackElevationProfile = base.trackMetrics.profile,
+            routeElevationProfile = routeProfile,
             isBackgroundLogging = isLogging,
             offlineMapInfo = local.offlineMapInfo,
             activeMbtiles = local.activeMbtiles,
@@ -139,20 +131,17 @@ class MapViewModel(
             panCenterLat = local.panCenterLat,
             panCenterLon = local.panCenterLon,
             followGnss = local.followGnss,
-            useMetricUnits = base.useMetricUnits,
-            coordinateFormat = base.coordinateFormat,
+            useMetricUnits = base.prefs.useMetric,
+            coordinateFormat = base.prefs.coordFmt,
             showSetupDialog = local.showSetupDialog,
             showAddWaypointDialog = local.showAddWaypointDialog,
             showCoordEntryDialog = local.showCoordEntryDialog,
             showTripStatsDialog = local.showTripStatsDialog,
+            showSavedTripsDialog = local.showSavedTripsDialog,
             showWaypointsSheet = local.showWaypointsSheet,
             feedbackMessage = local.feedbackMessage,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = MapUiState(),
-    )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_500L), MapUiState())
 
     init {
         refreshOfflineMapInfo(autoLoadFirstArchive = true)
@@ -310,13 +299,9 @@ class MapViewModel(
         localDialogState.update { it.copy(showCoordEntryDialog = visible) }
     }
 
-    fun setTripStatsDialogVisible(visible: Boolean) {
-        localDialogState.update { it.copy(showTripStatsDialog = visible) }
-    }
-
-    fun setWaypointsSheetVisible(visible: Boolean) {
-        localDialogState.update { it.copy(showWaypointsSheet = visible) }
-    }
+    fun setTripStatsDialogVisible(visible: Boolean) = localDialogState.update { it.copy(showTripStatsDialog = visible) }
+    fun setSavedTripsDialogVisible(visible: Boolean) = localDialogState.update { it.copy(showSavedTripsDialog = visible) }
+    fun setWaypointsSheetVisible(visible: Boolean) = localDialogState.update { it.copy(showWaypointsSheet = visible) }
 
     /** Pans the map camera directly to a manually entered WGS84 coordinate. */
     fun jumpToCoordinate(latitude: Double, longitude: Double) {
@@ -339,85 +324,29 @@ class MapViewModel(
         val safeLon = longitude.coerceIn(-180.0, 180.0)
         val cleanLabel = label.trim().ifEmpty { "Coord ${uiState.value.waypoints.size + 1}" }
         viewModelScope.launch {
-            repository.saveWaypoint(
-                FieldWaypoint(
-                    label = cleanLabel,
-                    note = note.trim(),
-                    latitude = safeLat,
-                    longitude = safeLon,
-                    altitudeMeters = null,
-                    createdAtMillis = System.currentTimeMillis(),
-                ),
-            )
-            localDialogState.update {
-                it.copy(
-                    panCenterLat = safeLat.coerceIn(-85.0, 85.0),
-                    panCenterLon = safeLon,
-                    followGnss = false,
-                    showCoordEntryDialog = false,
-                    feedbackMessage = "Saved waypoint '$cleanLabel'",
-                )
-            }
+            repository.saveWaypoint(FieldWaypoint(label = cleanLabel, note = note.trim(), latitude = safeLat, longitude = safeLon, altitudeMeters = null, createdAtMillis = System.currentTimeMillis()))
+            localDialogState.update { it.copy(panCenterLat = safeLat.coerceIn(-85.0, 85.0), panCenterLon = safeLon, followGnss = false, showCoordEntryDialog = false, feedbackMessage = "Saved waypoint '$cleanLabel'") }
         }
     }
 
-    fun saveWaypoint(
-        label: String,
-        note: String,
-        category: WaypointCategory = WaypointCategory.GENERAL,
-    ) {
-        val fix = uiState.value.currentFix
-        if (fix == null) {
-            localDialogState.update {
-                it.copy(
-                    showAddWaypointDialog = false,
-                    feedbackMessage = "Waiting for GNSS fix before saving waypoint.",
-                )
-            }
+    fun saveWaypoint(label: String, note: String, category: WaypointCategory = WaypointCategory.GENERAL) {
+        val fix = uiState.value.currentFix ?: run {
+            localDialogState.update { it.copy(showAddWaypointDialog = false, feedbackMessage = "Waiting for GNSS fix before saving waypoint.") }
             return
         }
-
         val cleanLabel = label.trim().ifEmpty { "Pin ${uiState.value.waypoints.size + 1}" }
         viewModelScope.launch {
-            repository.saveWaypoint(
-                FieldWaypoint(
-                    label = cleanLabel,
-                    note = note.trim(),
-                    latitude = fix.latitude,
-                    longitude = fix.longitude,
-                    altitudeMeters = fix.altitudeMeters,
-                    createdAtMillis = System.currentTimeMillis(),
-                    category = category,
-                ),
-            )
-            localDialogState.update {
-                it.copy(
-                    showAddWaypointDialog = false,
-                    feedbackMessage = "Saved waypoint '$cleanLabel'",
-                )
-            }
+            repository.saveWaypoint(FieldWaypoint(label = cleanLabel, note = note.trim(), latitude = fix.latitude, longitude = fix.longitude, altitudeMeters = fix.altitudeMeters, createdAtMillis = System.currentTimeMillis(), category = category))
+            localDialogState.update { it.copy(showAddWaypointDialog = false, feedbackMessage = "Saved waypoint '$cleanLabel'") }
         }
     }
 
     /** Updates an existing saved waypoint's label, field note, and category in Room. */
-    fun updateWaypoint(
-        waypoint: FieldWaypoint,
-        newLabel: String,
-        newNote: String,
-        newCategory: WaypointCategory,
-    ) {
+    fun updateWaypoint(waypoint: FieldWaypoint, newLabel: String, newNote: String, newCategory: WaypointCategory) {
         val cleanLabel = newLabel.trim().ifEmpty { waypoint.label }
         viewModelScope.launch {
-            repository.saveWaypoint(
-                waypoint.copy(
-                    label = cleanLabel,
-                    note = newNote.trim(),
-                    category = newCategory,
-                ),
-            )
-            localDialogState.update {
-                it.copy(feedbackMessage = "Updated waypoint '$cleanLabel'")
-            }
+            repository.saveWaypoint(waypoint.copy(label = cleanLabel, note = newNote.trim(), category = newCategory))
+            localDialogState.update { it.copy(feedbackMessage = "Updated waypoint '$cleanLabel'") }
         }
     }
 
@@ -468,6 +397,61 @@ class MapViewModel(
             localDialogState.update { it.copy(feedbackMessage = "Cleared recorded GPS track") }
         }
     }
+
+    fun saveCurrentTrackAsTrip(name: String, note: String) {
+        val points = uiState.value.trackPoints
+        viewModelScope.launch {
+            val msg = when (val res = tripsController.archiveCurrentTrack(name, note, points)) {
+                is AppResult.Success -> res.data
+                is AppResult.Error -> res.message
+            }
+            localDialogState.update { it.copy(feedbackMessage = msg) }
+        }
+    }
+
+    fun toggleTripOverlay(trip: SavedTrip) {
+        when (val res = tripsController.showOverlay(trip)) {
+            is AppResult.Success -> {
+                val target = res.data
+                localDialogState.update {
+                    it.copy(
+                        panCenterLat = target?.first ?: it.panCenterLat,
+                        panCenterLon = target?.second ?: it.panCenterLon,
+                        followGnss = target == null && it.followGnss,
+                        feedbackMessage = if (target != null) "Overlaying '${trip.name}'" else "Hidden trip overlay",
+                    )
+                }
+            }
+            is AppResult.Error -> localDialogState.update { it.copy(feedbackMessage = res.message) }
+        }
+    }
+
+    fun clearTripOverlay() {
+        tripsController.clearOverlay()
+        localDialogState.update { it.copy(feedbackMessage = "Hidden trip overlay") }
+    }
+
+    fun renameTrip(id: Long, newName: String, newNote: String) {
+        viewModelScope.launch {
+            val msg = when (val res = tripsController.renameTrip(id, newName, newNote)) {
+                is AppResult.Success -> res.data
+                is AppResult.Error -> res.message
+            }
+            localDialogState.update { it.copy(feedbackMessage = msg) }
+        }
+    }
+
+    fun deleteTrip(id: Long) {
+        viewModelScope.launch {
+            val msg = when (val res = tripsController.deleteTrip(id)) {
+                is AppResult.Success -> res.data
+                is AppResult.Error -> res.message
+            }
+            localDialogState.update { it.copy(feedbackMessage = msg) }
+        }
+    }
+
+    fun buildTripGpxExport(trip: SavedTrip): String = tripsController.buildTripGpx(trip)
 
     fun deleteWaypoint(id: Long) {
         viewModelScope.launch {

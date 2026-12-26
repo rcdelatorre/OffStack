@@ -24,6 +24,7 @@ object TestTags {
     const val SENSOR_TARE_BUTTON = "sensor_tare_button"
     const val SENSOR_SNAPSHOT_BUTTON = "sensor_snapshot_button"
     const val SENSOR_NORTH_TOGGLE_CHIP = "sensor_north_toggle_chip"
+    const val SENSOR_SOLAR_CARD = "sensor_solar_card"
 
     // Comms
     const val COMMS_CHIP_MESH = "comms_chip_mesh"
@@ -89,6 +90,17 @@ object TestTags {
     const val MAP_WAYPOINT_COPY_PREFIX = "map_waypoint_copy_"
     const val MAP_WAYPOINT_SEARCH_INPUT = "map_waypoint_search_input"
     const val MAP_COORD_FORMAT_CHIP = "map_coord_format_chip"
+    const val MAP_SCALE_BAR = "map_scale_bar"
+    const val MAP_CENTER_COORD_PILL = "map_center_coord_pill"
+    const val MAP_SAVED_TRIPS_BUTTON = "map_saved_trips_button"
+    const val MAP_CLEAR_TRIP_OVERLAY_BUTTON = "map_clear_trip_overlay_button"
+    const val MAP_TRIP_NAME_INPUT = "map_trip_name_input"
+    const val MAP_TRIP_NOTE_INPUT = "map_trip_note_input"
+    const val MAP_TRIP_SAVE_BUTTON = "map_trip_save_button"
+    const val MAP_TRIP_OVERLAY_PREFIX = "map_trip_overlay_"
+    const val MAP_TRIP_EXPORT_PREFIX = "map_trip_export_"
+    const val MAP_TRIP_RENAME_PREFIX = "map_trip_rename_"
+    const val MAP_TRIP_DELETE_PREFIX = "map_trip_delete_"
 
     // Audio
     const val AUDIO_GAIN_SLIDER = "audio_gain_slider"
@@ -100,6 +112,9 @@ object TestTags {
     const val AUDIO_TRIGGER_THRESHOLD_SLIDER = "audio_trigger_threshold_slider"
     const val AUDIO_PEAK_HOLD_TOGGLE = "audio_peak_hold_toggle"
     const val AUDIO_PEAK_HOLD_RESET = "audio_peak_hold_reset"
+    const val AUDIO_SUMMARY_CARD = "audio_summary_card"
+    const val AUDIO_SEARCH_INPUT = "audio_search_input"
+    const val AUDIO_SORT_PREFIX = "audio_sort_"
 
     // Tools
     const val TOOLS_TOGGLE_AUTOSAVE = "tools_toggle_autosave"

@@ -6,6 +6,7 @@ import com.example.core.domain.model.GnssFix
 import com.example.core.domain.model.GnssStatus
 import com.example.core.domain.model.GpxRoutePoint
 import com.example.core.domain.model.OfflineMapInfo
+import com.example.core.domain.model.SavedTrip
 import com.example.core.domain.model.TrackPoint
 import com.example.core.domain.util.ElevationProfile
 import com.example.core.domain.util.MagneticDeclinationHelper
@@ -23,6 +24,10 @@ data class MapUiState(
     val targetWaypointId: Long? = null,
     val importedRoutePoints: List<GpxRoutePoint> = emptyList(),
     val trackPoints: List<TrackPoint> = emptyList(),
+    val savedTrips: List<SavedTrip> = emptyList(),
+    val activeTripOverlayId: Long? = null,
+    val activeTripOverlayName: String? = null,
+    val activeTripOverlayPoints: List<TrackPoint> = emptyList(),
     val trackStats: TrackStats = TrackStats(),
     val trackElevationProfile: ElevationProfile = ElevationProfile(),
     val routeElevationProfile: ElevationProfile = ElevationProfile(),
@@ -39,6 +44,7 @@ data class MapUiState(
     val showAddWaypointDialog: Boolean = false,
     val showCoordEntryDialog: Boolean = false,
     val showTripStatsDialog: Boolean = false,
+    val showSavedTripsDialog: Boolean = false,
     val showWaypointsSheet: Boolean = false,
     val feedbackMessage: String? = null,
 ) {

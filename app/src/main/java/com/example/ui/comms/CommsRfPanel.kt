@@ -264,7 +264,7 @@ private fun RfSignalCard(signal: RfSignal) {
                     if (signal.isSecured) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Secured",
+                            contentDescription = stringResource(R.string.cd_rf_secured),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(14.dp),
                         )
